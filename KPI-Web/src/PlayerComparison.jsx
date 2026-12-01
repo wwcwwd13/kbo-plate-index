@@ -1,0 +1,257 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { fetchPlayerRatingHistories, fetchPlayerRatingHistory, fetchTeamRatings, OPENING_PREVIEW_MODEL } from "./data";
+import { selectedSeason } from "./season";
+import { comparisonName, comparisonRoster, comparisonTimeline, comparisonTooltip, queueComparisonHistories } from "./playerComparisonData";
+import { buildComparisonPresets, includeDraftPicks, includeGameParticipants } from "./comparisonPresets";
+import { COMPARISON_LIMIT, DEFAULT_ROTATION_TEAM, ROTATION_PRESET, comparisonChoiceUrl, comparisonSlots, readComparisonChoice } from "./comparisonSelection";
+import { KBO_TEAMS } from "./otherStats";
+import "./playerComparison.css";
+
+const COLORS = ["#225c87", "#a84829", "#157866", "#7853a1", "#9b6813", "#ab4774", "#376cac", "#657c2b", "#665455", "#167e94"];
+const lineType = (slot) => slot >= 5 ? "dashed" : "solid";
+const score = (rating) => Number.isFinite(rating) ? rating.toFixed(1) : "—";
+
+function PlayerPicker({ players, selected, onToggle }) {
+  const [search, setSearch] = useState("");
+  const [team, setTeam] = useState("");
+  const [role, setRole] = useState("");
+  const [limit, setLimit] = useState(30);
+  const teams = useMemo(() => [...new Set(players.map((p) => p.team))].filter(Boolean).sort((a, b) => a.localeCompare(b, "ko")), [players]);
+  const query = search.trim().toLowerCase();
+  const filtered = players.filter((player) => (!team || player.team === team) && (!role || player.role === role)
+    && (player.name.toLowerCase().includes(query) || player.playerId.toLowerCase().includes(query)));
+  const selectedIds = new Set(selected.map((item) => item.id));
+  const update = (setter, value) => { setter(value); setLimit(30); };
+
+  return <aside className="sheet-card compare-picker" aria-labelledby="compare-picker-title">
+    <div className="compare-picker-controls">
+      <h3 id="compare-picker-title">선수 선택</h3>
+      <input type="search" className="compare-search" aria-label="선수 이름 또는 KBO ID 검색" placeholder="선수 이름 또는 KBO ID"
+        value={search} onChange={(event) => update(setSearch, event.target.value)} />
+      <div className="compare-filters">
+        <select aria-label="구단" value={team} onChange={(event) => update(setTeam, event.target.value)}>
+          <option value="">전체 구단</option>{teams.map((name) => <option key={name}>{name}</option>)}
+        </select>
+        <select aria-label="역할" value={role} onChange={(event) => update(setRole, event.target.value)}>
+          <option value="">타자·투수</option><option>타자</option><option>투수</option>
+        </select>
+      </div>
+    </div>
+    <ul className="compare-results" aria-label="선수 검색 결과">
+      {filtered.slice(0, limit).map((p) => {
+        const checked = selectedIds.has(p.playerId);
+        return <li key={p.playerId}><button type="button" aria-pressed={checked} disabled={!checked && selected.length >= COMPARISON_LIMIT}
+          onClick={() => onToggle(p.playerId)}><span><strong>{p.name}</strong><small>{p.detail}</small></span>
+          <span className="compare-check" aria-hidden="true">{checked ? "✓" : "+"}</span></button></li>;
+      })}
+      {!filtered.length && <li className="compare-result-note">검색 결과가 없습니다.</li>}
+      {filtered.length > limit && <li><button className="compare-more" type="button" onClick={() => setLimit(limit + 30)}>선수 더 보기</button></li>}
+    </ul>
+  </aside>;
+}
+
+function FormChart({ timeline }) {
+  const element = useRef(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    let chart;
+    let observer;
+    const resize = () => chart?.resize();
+    setFailed(false);
+    import("./echarts").then(({ default: echarts }) => {
+      if (cancelled || !element.current) return;
+      chart = echarts.init(element.current);
+      const { dates, series } = timeline;
+      const ratings = series.flatMap((p) => p.points.map((point) => point.rating));
+      const floor = Math.floor((Math.min(...ratings) - 1) / 2) * 2;
+      const ceiling = Math.ceil((Math.max(...ratings) + 1) / 2) * 2;
+      chart.setOption({
+        animation: false,
+        grid: { top: 18, right: 14, bottom: 34, left: 36 },
+        xAxis: { type: "category", data: dates, boundaryGap: dates.length === 1,
+          axisLine: { lineStyle: { color: "#c8cdd0" } }, axisTick: { show: false },
+          axisLabel: { color: "#5f666a", hideOverlap: true, showMaxLabel: true, formatter: (value) => value.slice(5).replace("-", ".") } },
+        yAxis: { type: "value", min: floor, max: ceiling, splitNumber: 5,
+          axisLabel: { color: "#5f666a" }, splitLine: { lineStyle: { color: "#e7e9e9" } } },
+        tooltip: { trigger: "axis", renderMode: "richText", confine: true, padding: [6, 8], textStyle: { fontSize: 12, lineHeight: 17 }, axisPointer: { type: "line", snap: true },
+          formatter: (items) => comparisonTooltip(timeline, items[0]?.axisValue) },
+        series: series.map((p) => ({ id: p.playerId, name: p.chartName, type: "line", step: "end",
+          data: p.values.map((point) => point.value), showSymbol: true, showAllSymbol: true,
+          symbolSize: (_, params) => p.values[params.dataIndex].observed === dates[params.dataIndex] ? 4 : 0,
+          itemStyle: { color: COLORS[p.slot] }, lineStyle: { width: 2, type: lineType(p.slot), color: COLORS[p.slot] } }))
+      });
+      if (typeof ResizeObserver !== "undefined") {
+        observer = new ResizeObserver(resize);
+        observer.observe(element.current);
+      } else window.addEventListener("resize", resize);
+    }).catch(() => { if (!cancelled) setFailed(true); });
+    return () => {
+      cancelled = true;
+      observer?.disconnect();
+      window.removeEventListener("resize", resize);
+      chart?.dispose();
+    };
+  }, [timeline]);
+  return <>{failed && <p className="compare-note" role="alert">그래프를 표시하지 못했습니다.</p>}
+    <div className="compare-canvas" ref={element} role="img" aria-label="선택한 선수들의 날짜별 폼 추이" /></>;
+}
+
+export default function PlayerComparison({ teamKey }) {
+  const [roster, setRoster] = useState(null);
+  const [rosterError, setRosterError] = useState(false);
+  const [rosterAttempt, setRosterAttempt] = useState(0);
+  const [archive, setArchive] = useState(null);
+  const archiveRequest = useRef(null);
+  const [choice, setChoice] = useState(() => readComparisonChoice(window.location.search));
+  const [gameHistories, setGameHistories] = useState({});
+  const [attempt, setAttempt] = useState(0);
+  const requests = useRef(new Map());
+  const season = selectedSeason();
+  useEffect(() => {
+    let active = true;
+    setRosterError(false);
+    fetchTeamRatings(season).then((data) => {
+      if (!active) return;
+      const participants = includeGameParticipants(comparisonRoster(data.sections, teamKey), data.comparisonGroups);
+      const players = includeDraftPicks(participants, season);
+      const preview = data.meta?.modelVersion === OPENING_PREVIEW_MODEL;
+      setRoster({ players, preview, comparisonGroups: data.comparisonGroups });
+    }).catch(() => { if (active) setRosterError(true); });
+    return () => { active = false; };
+  }, [season, teamKey, rosterAttempt]);
+
+  const rotationTeam = teamKey(choice.team ?? DEFAULT_ROTATION_TEAM);
+  const presets = useMemo(() => roster ? buildComparisonPresets(roster.players, season, {
+    preview: roster.preview, archivePlayers: archive?.players ?? null,
+    comparisonGroups: roster.comparisonGroups, rotationTeam
+  }) : [], [roster, season, archive, rotationTeam]);
+  const preset = presets.find((item) => item.id === choice.presetId);
+  const needsArchive = preset?.requiresArchive && !archive?.players;
+  useEffect(() => {
+    if (!needsArchive || archive) return;
+    let active = true;
+    if (!archiveRequest.current) {
+      archiveRequest.current = fetchTeamRatings("2026").then((data) => comparisonRoster(data.sections, teamKey));
+    }
+    archiveRequest.current.then((players) => {
+      if (active) setArchive({ players });
+    }, () => { if (active) setArchive({ error: true }); });
+    return () => { active = false; };
+  }, [needsArchive, archive, teamKey]);
+  const selection = useMemo(() => choice.presetId ? comparisonSlots(preset?.playerIds ?? []) : choice.players, [choice, preset]);
+  const selected = useMemo(() => {
+    if (!roster) return [];
+    const byId = new Map(roster.players.map((p) => [p.playerId, p]));
+    const players = selection.map(({ id }) => byId.get(id)).filter(Boolean);
+    return selection.map(({ id, slot }) => {
+      const player = byId.get(id);
+      return { id, slot, player, chartName: player ? comparisonName(player, players) : id };
+    });
+  }, [roster, selection]);
+
+  const histories = useMemo(() => {
+    if (!roster?.preview) return gameHistories;
+    return Object.fromEntries(selected.filter(({ player }) => player).map(({ id, player }) => [
+      id, { initialRating: Number.isFinite(player.rating) ? player.rating : null, points: [] }
+    ]));
+  }, [roster, selected, gameHistories]);
+
+  useEffect(() => {
+    if (roster?.preview) return;
+    let active = true;
+    const ids = selected.filter(({ player }) => player).map(({ id }) => id);
+    queueComparisonHistories(requests.current, ids, fetchPlayerRatingHistory, fetchPlayerRatingHistories);
+    for (const id of ids) {
+      const record = (value) => {
+        if (active) setGameHistories((current) => current[id] === value ? current : { ...current, [id]: value });
+      };
+      requests.current.get(id).then(record, () => record(null));
+    }
+    return () => { active = false; };
+  }, [roster?.preview, selected, attempt]);
+
+  function choose(next) {
+    setChoice(next);
+    window.history.replaceState(window.history.state, "", comparisonChoiceUrl(window.location.href, next));
+  }
+  function toggle(id) {
+    const next = selection.filter((p) => p.id !== id);
+    if (next.length === selection.length) {
+      const slot = COLORS.findIndex((_, index) => !next.some((p) => p.slot === index));
+      if (slot < 0) return;
+      next.push({ id, slot });
+    }
+    choose({ presetId: null, players: next });
+  }
+  function retry(id) {
+    requests.current.delete(id);
+    setGameHistories((current) => ({ ...current, [id]: undefined }));
+    setAttempt((current) => current + 1);
+  }
+  function retryArchive() {
+    archiveRequest.current = null;
+    setArchive(null);
+  }
+  const timeline = useMemo(() => comparisonTimeline(selected.filter(({ id }) => histories[id]?.points?.length)
+    .map(({ id, slot, player, chartName }) => ({ ...player, slot, chartName, context: preset?.entryNotes?.get(id), points: histories[id].points }))), [selected, histories, preset]);
+  const waiting = selected.some(({ id, player }) => player && histories[id] === undefined);
+  const hasEmpty = selected.some(({ id, player }) => player && histories[id]?.points?.length === 0);
+
+  return <main className="page-content compare-page">
+    <header className="compare-title"><h2>선수 비교</h2><span>{season} 시즌</span></header>
+    {rosterError ? <p className="sheet-card compare-note" role="alert">선수 명단을 불러오지 못했습니다. <button type="button" onClick={() => setRosterAttempt(rosterAttempt + 1)}>다시 시도</button></p>
+      : !roster ? <p className="sheet-card compare-note" role="status">선수 명단을 불러오는 중입니다.</p>
+      : !roster.players.length ? <p className="sheet-card compare-note">이 시즌에 비교할 수 있는 선수가 없습니다.</p>
+      : <>
+        <div className="compare-presets" role="group" aria-label="비교 프리셋">
+          <strong>프리셋</strong>
+          {presets.map((item) => <button key={item.id} type="button" aria-pressed={item.id === choice.presetId}
+            onClick={() => choose({ presetId: item.id, players: [], team: item.id === ROTATION_PRESET ? rotationTeam : undefined })}>{item.label}</button>)}
+        </div>
+        {preset?.id === ROTATION_PRESET && <div className="compare-rotation-teams" role="group" aria-label="선발진 구단">
+          <strong>구단</strong>
+          {KBO_TEAMS.map((team) => <button key={team} type="button" aria-pressed={team === rotationTeam}
+            onClick={() => choose({ presetId: ROTATION_PRESET, players: [], team })}>{team}</button>)}
+        </div>}
+        {preset && <p className="compare-preset-note" role="status">{preset.description}
+          {!needsArchive && preset.missingTeams?.length > 0 && ` · 선정 선수 없는 구단 ${preset.missingTeams.join(", ")}`}
+          {preset.sourceUrl && <> · <a href={preset.sourceUrl} target="_blank" rel="noreferrer">지명 명단 출처</a></>}</p>}
+        {choice.presetId && !preset && <p className="compare-preset-note" role="status">이 시즌에서 선택할 수 없는 프리셋입니다.</p>}
+        <div className="compare-layout">
+        <PlayerPicker players={roster.players} selected={selection} onToggle={toggle} />
+        <section className="sheet-card compare-panel" aria-labelledby="compare-graph-title">
+          <div className="compare-panel-heading"><h3 id="compare-graph-title">폼 추이</h3><div className="compare-selection-count">
+            <span>선택 {selection.length} / {COMPARISON_LIMIT}명</span>
+            {selected.length > 0 && <button type="button" className="compare-clear" onClick={() => choose({ presetId: null, players: [] })}>전체 해제</button>}
+          </div></div>
+          {needsArchive ? <div className="compare-placeholder" role="status">{archive?.error ? <div>
+            지난 시즌 선발 기록을 불러오지 못했습니다. <button type="button" onClick={retryArchive}>다시 시도</button>
+          </div> : "지난 시즌 선발 기록을 불러오는 중입니다."}</div>
+          : preset?.recordsUnavailable ? <div className="compare-placeholder" role="status"><div>
+            이 시즌의 선발 명단 데이터를 불러올 수 없습니다. <button type="button" onClick={() => setRosterAttempt(rosterAttempt + 1)}>다시 불러오기</button>
+          </div></div>
+          : !selected.length ? <p className="compare-placeholder">{preset?.emptyMessage ?? (preset ? "이 시즌에는 프리셋 조건에 맞는 선수가 없습니다." : "비교할 선수를 선택해 주세요.")}</p> : <>
+            <ul className="compare-legend" aria-label="비교할 선수">
+              {selected.map(({ id, slot, player, chartName }) => {
+                const history = player ? histories[id] : undefined;
+                return <li key={id} style={{ "--series-color": COLORS[slot], "--series-line": lineType(slot) }} aria-busy={Boolean(player && history === undefined)}>
+                  <span className="compare-legend-line" aria-hidden="true" />
+                  <span className="compare-legend-name">{chartName}</span>
+                  {preset?.id === ROTATION_PRESET && <small>{preset.entryNotes.get(id)}</small>}
+                  {!player && <small>이 시즌에 없는 선수</small>}
+                  {history === null && <button className="compare-retry" type="button" aria-label={`${chartName} 기록 불러오기 재시도`} onClick={() => retry(id)}>다시 시도</button>}
+                  {history?.points.length === 0 && <small>{Number.isFinite(history.initialRating) ? `시작 폼 ${score(history.initialRating)}` : "경기 기록 없음"}</small>}
+                  <button className="compare-remove" type="button" aria-label={`${chartName} 비교에서 제외`} onClick={() => toggle(id)}>×</button>
+                </li>;
+              })}
+            </ul>
+            {timeline.dates.length > 0 ? <><FormChart timeline={timeline} />
+              <p className="compare-caption">점은 출전일의 마지막 폼입니다. 출전 사이에는 직전 폼을 이어 표시합니다.</p></>
+              : waiting ? <p className="compare-placeholder" role="status">폼 기록을 불러오는 중입니다.</p>
+              : hasEmpty ? <p className="compare-placeholder">{roster.preview ? "시즌 경기 전입니다. 지난 시즌에서 이어받은 시작 폼을 표시합니다." : "선택한 선수에게 이 시즌의 경기별 폼 기록이 없습니다."}</p> : null}
+          </>}
+        </section>
+      </div></>}
+  </main>;
+}

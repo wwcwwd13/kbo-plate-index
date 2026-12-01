@@ -4,7 +4,9 @@ import { selectedRatingModel } from "./ratingModel";
 export const OPENING_PREVIEW_MODEL = "kpi-v4.2-2027-opening-preview";
 
 function apiPath(route, params = {}, season = selectedSeason()) {
-  return `${configuredApiBase(season)}${route}?${new URLSearchParams({ ...params, rating_model: selectedRatingModel() })}`;
+  const search = new URLSearchParams(params);
+  search.set("rating_model", selectedRatingModel());
+  return `${configuredApiBase(season)}${route}?${search}`;
 }
 
 export async function fetchRatingModels() {
@@ -13,7 +15,7 @@ export async function fetchRatingModels() {
 
 function isDirectoryPagePath() {
   const pathname = typeof window === "undefined" ? "/" : window.location.pathname;
-  return /\/(?:player|team|diff|other)\/(?:index\.html)?$/.test(pathname);
+  return /\/(?:player|team|diff|compare|other)\/(?:index\.html)?$/.test(pathname);
 }
 
 function staticDataPath(fileName) {
@@ -137,6 +139,22 @@ export async function fetchRatingDiff(date) {
   const apiBase = configuredApiBase();
   if (!isLocalHost() && !apiBase) throw new Error("KPI API is not configured");
   return fetchJson(apiPath("/api/rating-diffs", date ? { date } : {}));
+}
+
+export async function fetchTeamMonthlyMovements(team, season = selectedSeason()) {
+  if (!isLocalHost() && !configuredApiBase(season)) throw new Error("KPI API is not configured");
+  return fetchJson(apiPath("/api/team-form-movements", { team }, season));
+}
+
+export async function fetchPlayerRatingHistory(playerId) {
+  if (!isLocalHost() && !configuredApiBase()) throw new Error("KPI API is not configured");
+  return fetchJson(apiPath("/api/player-form-history", { player_id: playerId }));
+}
+
+export async function fetchPlayerRatingHistories(playerIds) {
+  if (!isLocalHost() && !configuredApiBase()) throw new Error("KPI API is not configured");
+  const params = playerIds.map((id) => ["player_id", id]);
+  return fetchJson(apiPath("/api/player-form-histories", params));
 }
 
 function normalize(value) {

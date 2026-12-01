@@ -8,7 +8,9 @@ import modelEffects from "./content/model-effects.json";
 import { buildLineupPools, buildOtherStats, lineupWeightedRating, moveLineupBatter, rankTeamsByMetric, ratingOrder } from "./otherStats";
 import { ratingAxisScale, visibleLineRatings } from "./ratingChartAxis";
 import { initialRatingLines } from "./initialRating";
+import PlayerComparison from "./PlayerComparison";
 import aboutContent from "./content/about.json";
+import TeamMonthlyMovements from "./TeamMonthlyMovements";
 import "../styles.css";
 
 const DEFAULT_PLAYER_ID = "player:demo:noname:batter";
@@ -21,7 +23,7 @@ function isPagePath(pageName) {
 }
 
 function siteRelativePrefix() {
-  return /\/(?:player|team|diff|other|about)\/(?:index\.html)?$/.test(window.location.pathname) ? "../" : "./";
+  return /\/(?:player|team|diff|compare|other|about)\/(?:index\.html)?$/.test(window.location.pathname) ? "../" : "./";
 }
 
 function homeHref() {
@@ -390,6 +392,7 @@ function Delta({ value, precision = 1 }) {
 
 function PageHeader() {
   const isDiffPage = isPagePath("diff");
+  const isComparePage = isPagePath("compare");
   const isOtherPage = isPagePath("other");
   const isAboutPage = isPagePath("about");
   return (
@@ -405,6 +408,7 @@ function PageHeader() {
         </a>
         <nav className="top-nav" aria-label="주요 메뉴">
           <a className={isDiffPage ? "is-active" : ""} href={pageHref("diff")}>폼 변동</a>
+          <a className={isComparePage ? "is-active" : ""} aria-current={isComparePage ? "page" : undefined} href={pageHref("compare")}>선수 비교</a>
           <a className={isOtherPage ? "is-active" : ""} href={pageHref("other")}>기타</a>
           <a className={isAboutPage ? "is-active" : ""} href={pageHref("about")}>About</a>
         </nav>
@@ -1356,6 +1360,7 @@ function TeamPage() {
         {archived && <p className="team-overview-note">시즌 종료 시점 소속 선수 중 타자·투수 각 상위 9명의 폼으로 전력을 집계합니다.</p>}
         {ratings?.meta?.modelVersion === OPENING_PREVIEW_MODEL && <p className="team-overview-note">2026 시즌 종료 시점의 소속과 폼을 이어받은 임시 데이터입니다.</p>}
       </section>
+      <TeamMonthlyMovements key={`${season}-${team}`} team={team} season={season} playerHref={playerPageHref} ratingBand={ratingBand} />
       <div className="team-page-grid">
         <section className="sheet-card team-roster" aria-labelledby="team-roster-title">
           <div className="team-panel-header"><h3 id="team-roster-title">{archived ? "시즌 종료 선수단" : "선수단"}</h3></div>
@@ -3345,6 +3350,13 @@ function App() {
   if (isPagePath("player")) return <PlayerPage />;
   if (isPagePath("team")) return <TeamPage />;
   if (isPagePath("diff")) return <DiffPage />;
+  if (isPagePath("compare")) return (
+    <div className="page-shell">
+      <PageHeader />
+      <PlayerComparison teamKey={ratingTeamKey} />
+      <SiteFooter />
+    </div>
+  );
   if (isPagePath("other")) return <OtherPage />;
   if (isPagePath("about")) return <AboutPage />;
   return <HomePage />;

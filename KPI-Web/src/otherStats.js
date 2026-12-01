@@ -2,7 +2,8 @@ const TEAM_ALIASES = {
   lg: "LG", hh: "한화", ss: "삼성", ssg: "SSG", nc: "NC",
   kt: "KT", ob: "두산", lt: "롯데", kia: "KIA", wo: "키움"
 };
-const KBO_CLUBS = new Set(Object.values(TEAM_ALIASES));
+export const KBO_TEAMS = Object.values(TEAM_ALIASES);
+const KBO_CLUBS = new Set(KBO_TEAMS);
 
 export function teamKey(value) {
   const key = String(value ?? "").trim().toLowerCase();
