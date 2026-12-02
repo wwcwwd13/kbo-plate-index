@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { fetchPlayerRatingHistories, fetchPlayerRatingHistory, fetchRatingDiff, fetchRatingDiffDates, fetchTeamArchive2026, fetchTeamRatings, OPENING_PREVIEW_MODEL } from "./data";
 import { selectedSeason } from "./season";
 import { comparisonName, comparisonRoster, comparisonTimeline, comparisonTooltipRows, queueComparisonHistories } from "./playerComparisonData";
-import { buildComparisonPresets, firstDomesticStarters, includeDraftPicks, includeGameParticipants } from "./comparisonPresets";
+import { buildComparisonPresets, firstDomesticStarters, includeDraftPicks, includeGameParticipants, includeVerifiedForeignContracts } from "./comparisonPresets";
 import { COMPARISON_LIMIT, DEFAULT_ROTATION_TEAM, comparisonChoiceUrl, comparisonSlots, readComparisonChoice, usesComparisonTeam } from "./comparisonSelection";
 import { KBO_TEAMS } from "./otherStats";
 import { ratingBandAreas } from "./ratingChartAxis";
@@ -144,7 +144,8 @@ export default function PlayerComparison({ teamKey }) {
     setRosterError(false);
     fetchTeamRatings(season).then((data) => {
       if (!active) return;
-      const participants = includeGameParticipants(comparisonRoster(data.sections, teamKey), data.comparisonGroups);
+      const rosterPlayers = includeVerifiedForeignContracts(comparisonRoster(data.sections, teamKey), season);
+      const participants = includeGameParticipants(rosterPlayers, data.comparisonGroups);
       const players = includeDraftPicks(participants, season);
       const preview = data.meta?.modelVersion === OPENING_PREVIEW_MODEL;
       setRoster({ players, preview, comparisonGroups: data.comparisonGroups });
@@ -180,13 +181,16 @@ export default function PlayerComparison({ teamKey }) {
   const selection = useMemo(() => choice.presetId ? comparisonSlots(preset?.playerIds ?? [], Infinity) : choice.players, [choice, preset]);
   const selected = useMemo(() => {
     if (!roster) return [];
-    const byId = new Map(roster.players.map((p) => [p.playerId, p]));
+    const byId = new Map(roster.players.map((p) => {
+      const former = preset?.playerOverrides?.get(p.playerId);
+      return [p.playerId, former ? { ...p, ...former, detail: `${former.team} (소속 말소) · ${p.role}` } : p];
+    }));
     const players = selection.map(({ id }) => byId.get(id)).filter(Boolean);
     return selection.map(({ id, slot }) => {
       const player = byId.get(id);
       return { id, slot, player, chartName: player ? comparisonName(player, players) : id };
     });
-  }, [roster, selection]);
+  }, [roster, selection, preset]);
 
   const histories = useMemo(() => {
     if (!roster?.preview) return gameHistories;
@@ -280,7 +284,7 @@ export default function PlayerComparison({ teamKey }) {
                   onMouseEnter={() => setHoveredPlayerId(id)} onMouseLeave={() => setHoveredPlayerId(null)}>
                   <span className="compare-legend-line" aria-hidden="true" />
                   <span className="compare-legend-name">{chartName}</span>
-                  {usesComparisonTeam(preset?.id) && preset.entryNotes?.has(id) && <small>{preset.entryNotes.get(id)}</small>}
+                  {(usesComparisonTeam(preset?.id) || preset?.id === "asia-quota") && preset.entryNotes?.has(id) && <small>{preset.entryNotes.get(id)}</small>}
                   {player?.contractType === "아시아쿼터" && <small title="아시아쿼터">AQ</small>}
                   {player?.released && <small>소속 말소</small>}
                   {!player && <small>이 시즌에 없는 선수</small>}

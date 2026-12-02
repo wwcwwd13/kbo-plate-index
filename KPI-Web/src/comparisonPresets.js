@@ -1,9 +1,21 @@
 import draft2025 from "./content/draft-2025-round-one.json" with { type: "json" };
 import draft2026 from "./content/draft-2026-round-one.json" with { type: "json" };
+import foreign2026 from "./content/foreign-roster-2026.json" with { type: "json" };
 import { KBO_TEAMS, ratingOrder } from "./otherStats.js";
 import { DEFAULT_ROTATION_TEAM, TEAM_FOREIGN_PRESET, ROTATION_PRESET } from "./comparisonSelection.js";
 
 const drafts = [[2026, draft2026], [2025, draft2025]];
+const foreignContracts = new Set(["자유선발", "아시아쿼터", "부상 대체"]);
+
+export function includeVerifiedForeignContracts(players, season) {
+  if (String(season) !== "2026") return players;
+  // KBO profile IDs identify injury replacements. Wells's KBO profile
+  // describes his 2025 Kiwoom contract rather than his 2026 LG quota slot.
+  return players.map((player) => {
+    const contractType = foreign2026.missingContractTypes[player.playerId];
+    return contractType && !player.contractType ? { ...player, contractType } : player;
+  });
+}
 
 // A drafted player can have a KBO identity but no rating snapshot yet.
 export function includeDraftPicks(players, season) {
@@ -77,9 +89,13 @@ export function buildComparisonPresets(players, season, {
 } = {}) {
   const domesticOpeners = comparisonGroups?.domesticOpeners;
   const rotation = comparisonGroups?.rotations?.filter((row) => row.team === rotationTeam).slice(0, 5);
-  const foreign = players.filter((p) => ["자유선발", "아시아쿼터"].includes(p.contractType)).sort(ratingOrder);
+  const foreign = players.filter((p) => foreignContracts.has(p.contractType)).sort(ratingOrder);
   const foreignHitters = KBO_TEAMS.map((team) => foreign.find((p) => p.team === team && p.role === "타자" && p.contractType === "자유선발" && !p.released));
   const teamForeign = foreign.filter((p) => p.team === rotationTeam);
+  const quota = KBO_TEAMS.flatMap((team) => foreign.filter((p) => p.team === team && p.contractType === "아시아쿼터"));
+  const formerClubs = new Map((String(season) === "2026" ? foreign2026.formerClubs : [])
+    .filter((row) => row.team === rotationTeam && foreign.some((p) => p.playerId === row.playerId && p.team !== row.team))
+    .map(({ playerId, team, releaseDate }) => [playerId, { team, released: true, releaseDate }]));
   return [
     ...drafts.map(([year, draft]) => ({
       id: `draft-${year}-r1`, label: `${year} 신인 1라운드`,
@@ -106,10 +122,19 @@ export function buildComparisonPresets(players, season, {
       missingTeams: KBO_TEAMS.filter((_, index) => !foreignHitters[index])
     },
     {
+      id: "asia-quota", label: "10구단 아시아쿼터",
+      description: "선택한 시즌의 10개 구단 아시아쿼터 선수를 비교합니다. 소속 말소 선수도 포함합니다.",
+      emptyMessage: "이 시즌의 아시아쿼터 명단이 없습니다.",
+      playerIds: quota.map((p) => p.playerId),
+      missingTeams: KBO_TEAMS.filter((team) => !quota.some((p) => p.team === team)),
+      entryNotes: new Map(quota.map((p) => [p.playerId, p.team]))
+    },
+    {
       id: TEAM_FOREIGN_PRESET, label: "구단별 외국인 전체",
-      description: `${rotationTeam}의 자유선발과 아시아쿼터 선수를 비교합니다. 소속 말소 선수도 포함합니다.`,
+      description: `${rotationTeam}의 자유선발, 아시아쿼터, 부상 대체 선수를 비교합니다. 소속 말소 선수도 포함합니다.`,
       emptyMessage: `${rotationTeam}에 비교할 외국인 선수가 없습니다.`,
-      playerIds: teamForeign.map((p) => p.playerId)
+      playerIds: [...teamForeign.map((p) => p.playerId), ...formerClubs.keys()],
+      playerOverrides: formerClubs
     },
     {
       id: ROTATION_PRESET, label: "구단별 선발 5인",
