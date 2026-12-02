@@ -11,7 +11,7 @@
 }
 .compare-title { justify-content: flex-start; margin: 8px 0 14px; gap: 12px; }
 .compare-title h2 { font-size: 22px; letter-spacing: -.04em; }
-.compare-title span, .compare-panel-heading span, .compare-caption, .compare-note {
+.compare-title span, .compare-panel-heading span, .compare-note {
   color: var(--muted);
   font-size: 12px;
 }
@@ -88,7 +88,6 @@
 .compare-legend small { color: #60676c; font-size: 11px; }
 .compare-retry { font-size: 11px; }
 .compare-canvas { width: 100%; height: clamp(260px, 31vw, 355px); }
-.compare-caption { padding: 0 15px 14px; line-height: 1.6; }
 .compare-placeholder { display: grid; min-height: 220px; align-content: center; padding: 20px; color: #58626a; font-size: 14px; text-align: center; line-height: 1.6; }
 
 @media (max-width: 680px) {

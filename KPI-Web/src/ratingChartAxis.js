@@ -48,3 +48,20 @@ export function ratingAxisScale(ratings) {
   }
   return { min, max, interval, labels };
 }
+const RATING_BANDS = [
+  { min: -Infinity, max: 50, color: "#f4cccc" },
+  { min: 50, max: 65, color: "#fff2cc" },
+  { min: 65, max: 80, color: "#e2f0d9" },
+  { min: 80, max: Infinity, color: "#d9e2f3" }
+];
+
+export function ratingBandAreas(min, max) {
+  return RATING_BANDS.map((band) => ({
+    lower: Math.max(min, band.min),
+    upper: Math.min(max, band.max),
+    color: band.color
+  })).filter((band) => band.upper > band.lower).map((band) => [
+    { yAxis: band.lower, itemStyle: { color: band.color, opacity: 0.42 } },
+    { yAxis: band.upper }
+  ]);
+}

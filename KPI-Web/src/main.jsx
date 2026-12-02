@@ -6,7 +6,7 @@ import { selectedRatingModel } from "./ratingModel";
 import { selectedSeason, seasonHref, seasonSwitchUrl } from "./season";
 import modelEffects from "./content/model-effects.json";
 import { buildLineupPools, buildOtherStats, lineupWeightedRating, moveLineupBatter, rankTeamsByMetric, ratingOrder } from "./otherStats";
-import { ratingAxisScale, visibleLineRatings } from "./ratingChartAxis";
+import { ratingAxisScale, ratingBandAreas, visibleLineRatings } from "./ratingChartAxis";
 import { initialRatingLines } from "./initialRating";
 import PlayerComparison from "./PlayerComparison";
 import aboutContent from "./content/about.json";
@@ -2660,24 +2660,6 @@ function RatingChart({ ratings, player }) {
       addLeagueRun(runStartEdge, entries.length - 1, runPalette, runIndex);
     }
 
-    const ratingBands = [
-      { min: Number.NEGATIVE_INFINITY, max: 50, color: "#f4cccc" },
-      { min: 50, max: 65, color: "#fff2cc" },
-      { min: 65, max: 80, color: "#e2f0d9" },
-      { min: 80, max: Number.POSITIVE_INFINITY, color: "#d9e2f3" }
-    ];
-    const markAreaData = ratingBands
-      .map((band) => ({
-        lower: Math.max(axisMin, band.min === Number.NEGATIVE_INFINITY ? axisMin : band.min),
-        upper: Math.min(axisMax, band.max === Number.POSITIVE_INFINITY ? axisMax : band.max),
-        color: band.color
-      }))
-      .filter((band) => band.upper > band.lower)
-      .map((band) => [
-        { yAxis: band.lower, itemStyle: { color: band.color, opacity: 0.42 } },
-        { yAxis: band.upper }
-      ]);
-
     const startValue = showAllGames
       ? (isZoomable ? (timelineInfo.useTimeScale ? timelineInfo.baselineTime : 0) : 0)
       : (isZoomable
@@ -2809,7 +2791,7 @@ function RatingChart({ ratings, player }) {
         markArea: {
           silent: true,
           label: { show: false },
-          data: markAreaData
+          data: ratingBandAreas(axisMin, axisMax)
         },
         markLine: maximumEntry ? {
           silent: true,

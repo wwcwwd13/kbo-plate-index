@@ -1,6 +1,6 @@
 import draft from "./content/draft-2026-round-one.json" with { type: "json" };
 import { KBO_TEAMS, ratingOrder } from "./otherStats.js";
-import { DEFAULT_ROTATION_TEAM, ROTATION_PRESET } from "./comparisonSelection.js";
+import { DEFAULT_ROTATION_TEAM, FOREIGN_TRIO_PRESET, ROTATION_PRESET } from "./comparisonSelection.js";
 
 // A drafted player can have a KBO identity but no rating snapshot yet.
 export function includeDraftPicks(players, season) {
@@ -18,7 +18,7 @@ export function includeDraftPicks(players, season) {
 // current ratings roster no longer lists them or they have no modeled PA yet.
 export function includeGameParticipants(players, groups) {
   const byId = new Map(players.map((player) => [player.playerId, player]));
-  for (const [entries, role] of [[groups?.openingCleanup, "타자"], [groups?.koreaSeriesGameOne, "타자"], [groups?.rotations, "투수"]]) {
+  for (const [entries, role] of [[groups?.openingCleanup, "타자"], [groups?.rotations, "투수"], [groups?.domesticOpeners, "투수"]]) {
     for (const { playerId, name, team } of entries ?? []) {
       if (!playerId || !name || byId.has(playerId)) continue;
       const shortId = playerId.match(/^player:kbo:(\d+):/)?.[1] ?? playerId;
@@ -26,6 +26,28 @@ export function includeGameParticipants(players, groups) {
     }
   }
   return [...byId.values()];
+}
+
+export async function firstDomesticStarters(players, dates, loadDay, teamKey) {
+  const domesticIds = new Set(players.filter((p) => p.isDomesticPlayer === true).map((p) => p.playerId));
+  const remaining = new Set(KBO_TEAMS);
+  const openers = new Map();
+  // The daily 1군 list puts the pitcher who faced the first batter first.
+  for (const date of [...new Set(dates)].sort()) {
+    const { sections } = await loadDay(date);
+    for (const section of sections ?? []) {
+      if (section.league !== "1군" && section.league !== "major") continue;
+      for (const club of section.teams ?? []) {
+        const team = teamKey(club.team || club.teamName);
+        const starter = club.pitchers?.[0];
+        if (!remaining.has(team) || !domesticIds.has(starter?.playerId)) continue;
+        openers.set(team, { team, playerId: starter.playerId, name: starter.name, date });
+        remaining.delete(team);
+      }
+    }
+    if (!remaining.size) break;
+  }
+  return KBO_TEAMS.map((team) => openers.get(team)).filter(Boolean);
 }
 
 function recordedGroup(rows, describe) {
@@ -48,15 +70,19 @@ function clubLeaders(players) {
 }
 
 export function buildComparisonPresets(players, season, {
-  preview = false, archivePlayers = null, comparisonGroups = null, rotationTeam = DEFAULT_ROTATION_TEAM
+  preview = false, comparisonGroups = null, rotationTeam = DEFAULT_ROTATION_TEAM
 } = {}) {
-  const starterRoster = preview ? archivePlayers ?? [] : players;
-  const starterIds = new Set(starterRoster.filter((p) => p.pitcherUsage?.isStarter)
-    .map((player) => player.playerId));
+  const domesticOpeners = comparisonGroups?.domesticOpeners;
   const openers = comparisonGroups?.openingCleanup;
-  const ks = comparisonGroups?.koreaSeriesGameOne;
   const rotation = comparisonGroups?.rotations?.filter((row) => row.team === rotationTeam).slice(0, 5);
   const orderAtGame = (row) => `${row.team} ${row.battingOrder}번`;
+  const foreign = players.filter((p) => !p.released && p.contractType === "자유선발").sort(ratingOrder);
+  const foreignHitters = KBO_TEAMS.map((team) => foreign.find((p) => p.team === team && p.role === "타자"));
+  const teamForeign = foreign.filter((p) => p.team === rotationTeam);
+  const foreignTrio = [
+    ...teamForeign.filter((p) => p.role === "타자").slice(0, 1),
+    ...teamForeign.filter((p) => p.role === "투수").slice(0, 2)
+  ];
   return [
     {
       id: "draft-2026-r1", label: "2026 신인 1라운드",
@@ -66,11 +92,10 @@ export function buildComparisonPresets(players, season, {
     },
     {
       id: "domestic-aces", label: "구단별 국내 1선발",
-      description: preview
-        ? "2026년 최종 1군 선발 분류를 이어받아, 구단별 국내 선발 중 2027년 시작 폼이 가장 높은 선수를 골랐습니다."
-        : "최근 최대 50타석 중 1군 선발로 상대한 비율이 절반 이상인 국내 투수 중 구단별 폼 1위입니다.",
-      requiresArchive: preview,
-      ...clubLeaders(players.filter((p) => p.role === "투수" && p.isDomesticPlayer === true && starterIds.has(p.playerId)))
+      description: `${season}년 1군 정규시즌에 각 구단에서 가장 먼저 선발 등판한 국내 투수입니다.`,
+      emptyMessage: "이 시즌의 국내 투수 선발 등판 기록이 없습니다.",
+      missingTeams: domesticOpeners?.length ? KBO_TEAMS.filter((team) => !domesticOpeners.some((row) => row.team === team)) : [],
+      ...recordedGroup(domesticOpeners, (row) => `${row.team} · ${row.date.slice(5).replace("-", ".")}`)
     },
     {
       id: "top-batters", label: "구단별 최고 타자",
@@ -85,10 +110,16 @@ export function buildComparisonPresets(players, season, {
       ...recordedGroup(openers, orderAtGame)
     },
     {
-      id: "korean-series-heart", label: "한국시리즈 1차전 3~5번",
-      description: `${ks?.[0]?.date ?? season + "년"} 한국시리즈 1차전 양 팀의 선발 3·4·5번 타자입니다.`,
-      emptyMessage: "이 시즌의 한국시리즈 1차전 선발 타순이 없습니다.",
-      ...recordedGroup(ks, orderAtGame)
+      id: "foreign-hitters", label: "구단별 외국인 타자",
+      description: "10개 구단에서 자유선발 계약으로 소속된 외국인 타자를 한 명씩 비교합니다.",
+      playerIds: foreignHitters.filter(Boolean).map((p) => p.playerId),
+      missingTeams: KBO_TEAMS.filter((_, index) => !foreignHitters[index])
+    },
+    {
+      id: FOREIGN_TRIO_PRESET, label: "구단별 외국인 3인",
+      description: `${rotationTeam}의 자유선발 외국인 타자 1명과 투수 최대 2명을 비교합니다.`,
+      emptyMessage: `${rotationTeam}에 비교할 자유선발 외국인 선수가 없습니다.`,
+      playerIds: foreignTrio.map((p) => p.playerId)
     },
     {
       id: ROTATION_PRESET, label: "구단별 선발 5인",

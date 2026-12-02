@@ -57,12 +57,12 @@ export function comparisonName(player, selected) {
 }
 
 // One calendar tick per day. A carried value keeps its last actual observation date.
-export function comparisonTimeline(players) {
+export function comparisonTimeline(players, { startAtMonthBoundary = false } = {}) {
   const dated = players.filter((player) => player.points.length);
   if (!dated.length) return { dates: [], series: [] };
   const starts = dated.map((player) => player.points[0].date).sort();
   const ends = dated.map((player) => player.points.at(-1).date).sort();
-  const start = Date.parse(starts[0]);
+  const start = Date.parse(startAtMonthBoundary ? `${starts[0].slice(0, 7)}-01` : starts[0]);
   const end = Date.parse(ends.at(-1));
   const dates = [];
   for (let time = start; time <= end; time += 86_400_000) {

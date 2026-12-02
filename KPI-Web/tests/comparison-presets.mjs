@@ -15,7 +15,8 @@ const players = includeDraftPicks([
   { ...hitter, playerId: "released", rating: 100, released: true },
   { ...starter, playerId: draftId, team: "두산", rating: null }
 ], "2026");
-const [draft, aces, hitters] = buildComparisonPresets(players, "2026");
+const domesticOpeners = [{ team: "LG", playerId: "ace", name: "선발", date: "2026-03-29" }];
+const [draft, aces, hitters] = buildComparisonPresets(players, "2026", { comparisonGroups: { domesticOpeners } });
 assert.equal(draft.playerIds.length, 10);
 assert.equal(new Set(draft.playerIds).size, 10);
 assert.equal(draft.playerIds[0], draftId);
@@ -26,17 +27,14 @@ assert.deepEqual(aces.playerIds, ["ace"]);
 assert.equal(aces.missingTeams.length, 9);
 assert.deepEqual(hitters.playerIds, ["h"]);
 const opening = players.map((p) => ({ ...p, pitcherUsage: null }));
-const preview = buildComparisonPresets(opening, "2027", { preview: true, archivePlayers: players });
+const preview = buildComparisonPresets(opening, "2027", { preview: true, comparisonGroups: { domesticOpeners: [] } });
 assert.deepEqual(preview[0].playerIds, draft.playerIds);
-assert.deepEqual(preview[1].playerIds, aces.playerIds);
+assert.deepEqual(preview[1].playerIds, []);
 assert.deepEqual(buildComparisonPresets(opening, "2027", { preview: true })[1].playerIds, []);
 
 const groups = {
   openingCleanup: [{ team: "삼성", playerId: hitter.playerId, name: hitter.name, battingOrder: 4 }],
-  koreaSeriesGameOne: [
-    { team: "삼성", playerId: "historical", name: "기록타자", battingOrder: 3, date: "2026-11-01" },
-    { team: "LG", playerId: hitter.playerId, name: hitter.name, battingOrder: 5, date: "2026-11-01" }
-  ],
+  domesticOpeners: [{ team: "삼성", playerId: "historical", name: "기록투수", date: "2026-03-29" }],
   rotations: [{ team: "LG", playerId: "p", name: "LG선발", starts: 31 },
     ...Array.from({ length: 6 }, (_, index) => ({
       team: "삼성", playerId: "s" + index, name: "삼성선발" + index, starts: 27 - index
@@ -44,20 +42,20 @@ const groups = {
 };
 const participants = includeGameParticipants(players, groups);
 assert.equal(participants.find((p) => p.playerId === "h").team, "LG");
-assert.equal(participants.find((p) => p.playerId === "historical").name, "기록타자");
+assert.equal(participants.find((p) => p.playerId === "historical").name, "기록투수");
 const presetsById = (options) => Object.fromEntries(buildComparisonPresets(participants, "2026", options).map((p) => [p.id, p]));
 const historical = presetsById({ comparisonGroups: groups, rotationTeam: "삼성" });
 assert.deepEqual(historical["opening-cleanup"].playerIds, [hitter.playerId]);
 assert.equal(historical["opening-cleanup"].entryNotes.get(hitter.playerId), "삼성 4번");
 assert.equal(historical["opening-cleanup"].missingTeams.length, 9);
-assert.deepEqual(historical["korean-series-heart"].playerIds, ["historical", hitter.playerId]);
+assert.deepEqual(historical["domestic-aces"].playerIds, ["historical"]);
 assert.deepEqual(historical["team-rotation"].playerIds, ["s0", "s1", "s2", "s3", "s4"]);
 assert.equal(historical["team-rotation"].entryNotes.get("s4"), "23선발");
 assert.deepEqual(presetsById({ comparisonGroups: groups, rotationTeam: "LG" })["team-rotation"].playerIds, ["p"]);
 const empty = buildComparisonPresets(opening, "2027", {
-  preview: true, archivePlayers: participants, comparisonGroups: { openingCleanup: [], koreaSeriesGameOne: [], rotations: [] }
+  preview: true, comparisonGroups: { openingCleanup: [], rotations: [] }
 });
-for (const preset of empty.slice(3)) {
+for (const preset of empty.filter(({ id }) => ["opening-cleanup", "team-rotation"].includes(id))) {
   assert.deepEqual(preset.playerIds, []);
   assert.equal(preset.recordsUnavailable, false);
 }
