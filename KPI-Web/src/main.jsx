@@ -1072,7 +1072,7 @@ function DiffPage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const dayRequests = useRef(new Map());
-  const loadDay = React.useCallback((date) => {
+  const loadDay = useCallback((date) => {
     if (!dayRequests.current.has(date)) {
       const request = fetchRatingDiff(date).catch((error) => {
         dayRequests.current.delete(date);
