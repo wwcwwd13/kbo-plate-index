@@ -80,6 +80,8 @@
 .compare-legend { display: flex; flex-wrap: wrap; gap: 2px 16px; padding: 8px 16px 0; }
 .compare-legend li { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; }
 .compare-legend-line { flex: 0 0 16px; border-top: 3px var(--series-line) var(--series-color); }
+.compare-tooltip-row { display: flex; align-items: center; gap: 6px; line-height: 17px; }
+.compare-tooltip-score { margin-left: auto; padding-left: 4px; font-variant-numeric: tabular-nums; }
 .compare-legend-name { min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
 .compare-remove { flex: 0 0 24px; height: 24px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: #5d6165; font-size: 16px; cursor: pointer; }
 .compare-remove:hover { background: #e1e5e8; }

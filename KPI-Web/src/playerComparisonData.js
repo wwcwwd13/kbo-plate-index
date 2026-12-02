@@ -79,15 +79,12 @@ export function comparisonTimeline(players) {
   return { dates, series };
 }
 
-export function comparisonTooltip({ dates, series }, date) {
+export function comparisonTooltipRows({ dates, series }, date) {
   const index = dates.indexOf(date);
-  if (index < 0) return "";
-  const rows = series.map((player) => {
-    const { value, observed } = player.values[index];
-    const score = Number.isFinite(value) ? value.toFixed(1) : "—";
-    const asOf = observed && observed !== date ? ` (${observed.slice(5).replace("-", ".")} 기준)` : "";
+  if (index < 0) return [];
+  return series.map((player) => {
+    const { value } = player.values[index];
     const label = player.context ? `${player.chartName} · ${player.context}` : player.chartName;
-    return `${label}   ${score}${asOf}`;
-  });
-  return [date, ...rows].join("\n");
+    return { label, slot: player.slot, rating: Number.isFinite(value) ? value : null };
+  }).sort((a, b) => (b.rating ?? -Infinity) - (a.rating ?? -Infinity));
 }

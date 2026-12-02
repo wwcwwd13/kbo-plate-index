@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { comparisonName, comparisonRoster, comparisonTimeline, comparisonTooltip, queueComparisonHistories } from "../src/playerComparisonData.js";
+import { comparisonName, comparisonRoster, comparisonTimeline, comparisonTooltipRows, queueComparisonHistories } from "../src/playerComparisonData.js";
 import { teamKey } from "../src/otherStats.js";
 import { comparisonChoiceUrl, comparisonSlots, readComparisonChoice } from "../src/comparisonSelection.js";
 import { seasonSwitchUrl } from "../src/season.js";
@@ -72,13 +72,13 @@ assert.equal(series[0].values[1].observed, "2026-09-01");
 assert.equal(series[0].values[3].observed, "2026-09-03");
 assert.deepEqual(comparisonTimeline([preview]), { dates: [], series: [] });
 const ten = comparisonTimeline(Array.from({ length: 10 }, (_, index) => ({
-  chartName: `선수${index + 1}`, points: [{ date: `2026-09-${String(index + 1).padStart(2, "0")}`, rating: 40 + index }]
+  chartName: `선수${index + 1}`, slot: index,
+  points: [{ date: `2026-09-${String(index + 1).padStart(2, "0")}`, rating: 40 + index }]
 })));
-const tooltip = comparisonTooltip(ten, "2026-09-06").split("\n");
-assert.equal(tooltip.length, 11);
-assert.equal(tooltip[0], "2026-09-06");
-assert.equal(tooltip[1], "선수1   40.0 (09.01 기준)");
-assert.equal(tooltip[6], "선수6   45.0");
-assert.equal(tooltip[7], "선수7   —");
-assert.equal(comparisonTooltip(ten, "2026-08-31"), "");
+const tooltip = comparisonTooltipRows(ten, "2026-09-06");
+assert.deepEqual(tooltip.map((row) => row.rating), [45, 44, 43, 42, 41, 40, null, null, null, null]);
+assert.deepEqual(tooltip[0], { label: "선수6", slot: 5, rating: 45 });
+assert.deepEqual(tooltip[5], { label: "선수1", slot: 0, rating: 40 });
+assert.deepEqual(tooltip[6], { label: "선수7", slot: 6, rating: null });
+assert.deepEqual(comparisonTooltipRows(ten, "2026-08-31"), []);
 console.log("Player comparison checks passed.");

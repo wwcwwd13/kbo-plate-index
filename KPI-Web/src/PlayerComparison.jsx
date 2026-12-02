@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { fetchPlayerRatingHistories, fetchPlayerRatingHistory, fetchTeamRatings, OPENING_PREVIEW_MODEL } from "./data";
 import { selectedSeason } from "./season";
-import { comparisonName, comparisonRoster, comparisonTimeline, comparisonTooltip, queueComparisonHistories } from "./playerComparisonData";
+import { comparisonName, comparisonRoster, comparisonTimeline, comparisonTooltipRows, queueComparisonHistories } from "./playerComparisonData";
 import { buildComparisonPresets, includeDraftPicks, includeGameParticipants } from "./comparisonPresets";
 import { COMPARISON_LIMIT, DEFAULT_ROTATION_TEAM, ROTATION_PRESET, comparisonChoiceUrl, comparisonSlots, readComparisonChoice } from "./comparisonSelection";
 import { KBO_TEAMS } from "./otherStats";
@@ -10,6 +10,20 @@ import "./playerComparison.css";
 const COLORS = ["#225c87", "#a84829", "#157866", "#7853a1", "#9b6813", "#ab4774", "#376cac", "#657c2b", "#665455", "#167e94"];
 const lineType = (slot) => slot >= 5 ? "dashed" : "solid";
 const score = (rating) => Number.isFinite(rating) ? rating.toFixed(1) : "—";
+const escapeTooltipText = (text) => text.replace(/[&<>]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[char]);
+
+function formatComparisonTooltip(timeline, date) {
+  const rows = comparisonTooltipRows(timeline, date);
+  if (!rows.length) return "";
+  return [escapeTooltipText(date), ...rows.map(({ label, slot, rating }) =>
+    `<div class="compare-tooltip-row"><span class="compare-legend-line" style="--series-color:${COLORS[slot]};--series-line:${lineType(slot)}"></span><span>${escapeTooltipText(label)}</span><span class="compare-tooltip-score">${score(rating)}</span></div>`
+  )].join("");
+}
+
+function highlightComparisonSeries(chart, playerId) {
+  chart?.dispatchAction({ type: "downplay" });
+  if (playerId) chart?.dispatchAction({ type: "highlight", seriesId: playerId });
+}
 
 function PlayerPicker({ players, selected, onToggle }) {
   const [search, setSearch] = useState("");
@@ -50,9 +64,15 @@ function PlayerPicker({ players, selected, onToggle }) {
   </aside>;
 }
 
-function FormChart({ timeline }) {
+function FormChart({ timeline, highlightedPlayerId }) {
   const element = useRef(null);
+  const chartRef = useRef(null);
+  const highlightedRef = useRef(null);
   const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    highlightedRef.current = highlightedPlayerId;
+    highlightComparisonSeries(chartRef.current, highlightedPlayerId);
+  }, [highlightedPlayerId]);
   useEffect(() => {
     let cancelled = false;
     let chart;
@@ -62,6 +82,7 @@ function FormChart({ timeline }) {
     import("./echarts").then(({ default: echarts }) => {
       if (cancelled || !element.current) return;
       chart = echarts.init(element.current);
+      chartRef.current = chart;
       const { dates, series } = timeline;
       const ratings = series.flatMap((p) => p.points.map((point) => point.rating));
       const floor = Math.floor((Math.min(...ratings) - 1) / 2) * 2;
@@ -74,13 +95,16 @@ function FormChart({ timeline }) {
           axisLabel: { color: "#5f666a", hideOverlap: true, showMaxLabel: true, formatter: (value) => value.slice(5).replace("-", ".") } },
         yAxis: { type: "value", min: floor, max: ceiling, splitNumber: 5,
           axisLabel: { color: "#5f666a" }, splitLine: { lineStyle: { color: "#e7e9e9" } } },
-        tooltip: { trigger: "axis", renderMode: "richText", confine: true, padding: [6, 8], textStyle: { fontSize: 12, lineHeight: 17 }, axisPointer: { type: "line", snap: true },
-          formatter: (items) => comparisonTooltip(timeline, items[0]?.axisValue) },
+        tooltip: { trigger: "axis", renderMode: "html", confine: true, padding: [6, 8], textStyle: { fontSize: 12 }, axisPointer: { type: "line", snap: true },
+          formatter: (items) => formatComparisonTooltip(timeline, items[0]?.axisValue) },
         series: series.map((p) => ({ id: p.playerId, name: p.chartName, type: "line", step: "end",
           data: p.values.map((point) => point.value), showSymbol: true, showAllSymbol: true,
           symbolSize: (_, params) => p.values[params.dataIndex].observed === dates[params.dataIndex] ? 4 : 0,
+          emphasis: { focus: "series", lineStyle: { width: 3 } },
+          blur: { itemStyle: { opacity: 0.2 }, lineStyle: { opacity: 0.2 } },
           itemStyle: { color: COLORS[p.slot] }, lineStyle: { width: 2, type: lineType(p.slot), color: COLORS[p.slot] } }))
       });
+      if (highlightedRef.current) highlightComparisonSeries(chart, highlightedRef.current);
       if (typeof ResizeObserver !== "undefined") {
         observer = new ResizeObserver(resize);
         observer.observe(element.current);
@@ -90,6 +114,7 @@ function FormChart({ timeline }) {
       cancelled = true;
       observer?.disconnect();
       window.removeEventListener("resize", resize);
+      chartRef.current = null;
       chart?.dispose();
     };
   }, [timeline]);
@@ -104,6 +129,7 @@ export default function PlayerComparison({ teamKey }) {
   const [archive, setArchive] = useState(null);
   const archiveRequest = useRef(null);
   const [choice, setChoice] = useState(() => readComparisonChoice(window.location.search));
+  const [hoveredPlayerId, setHoveredPlayerId] = useState(null);
   const [gameHistories, setGameHistories] = useState({});
   const [attempt, setAttempt] = useState(0);
   const requests = useRef(new Map());
@@ -172,6 +198,7 @@ export default function PlayerComparison({ teamKey }) {
   }, [roster?.preview, selected, attempt]);
 
   function choose(next) {
+    setHoveredPlayerId(null);
     setChoice(next);
     window.history.replaceState(window.history.state, "", comparisonChoiceUrl(window.location.href, next));
   }
@@ -235,7 +262,8 @@ export default function PlayerComparison({ teamKey }) {
             <ul className="compare-legend" aria-label="비교할 선수">
               {selected.map(({ id, slot, player, chartName }) => {
                 const history = player ? histories[id] : undefined;
-                return <li key={id} style={{ "--series-color": COLORS[slot], "--series-line": lineType(slot) }} aria-busy={Boolean(player && history === undefined)}>
+                return <li key={id} style={{ "--series-color": COLORS[slot], "--series-line": lineType(slot) }} aria-busy={Boolean(player && history === undefined)}
+                  onMouseEnter={() => setHoveredPlayerId(id)} onMouseLeave={() => setHoveredPlayerId(null)}>
                   <span className="compare-legend-line" aria-hidden="true" />
                   <span className="compare-legend-name">{chartName}</span>
                   {preset?.id === ROTATION_PRESET && <small>{preset.entryNotes.get(id)}</small>}
@@ -246,7 +274,8 @@ export default function PlayerComparison({ teamKey }) {
                 </li>;
               })}
             </ul>
-            {timeline.dates.length > 0 ? <><FormChart timeline={timeline} />
+            {timeline.dates.length > 0 ? <><FormChart timeline={timeline}
+              highlightedPlayerId={timeline.series.some((player) => player.playerId === hoveredPlayerId) ? hoveredPlayerId : null} />
               <p className="compare-caption">점은 출전일의 마지막 폼입니다. 출전 사이에는 직전 폼을 이어 표시합니다.</p></>
               : waiting ? <p className="compare-placeholder" role="status">폼 기록을 불러오는 중입니다.</p>
               : hasEmpty ? <p className="compare-placeholder">{roster.preview ? "시즌 경기 전입니다. 지난 시즌에서 이어받은 시작 폼을 표시합니다." : "선택한 선수에게 이 시즌의 경기별 폼 기록이 없습니다."}</p> : null}
