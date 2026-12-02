@@ -11,6 +11,7 @@ import { initialRatingLines } from "./initialRating";
 import PlayerComparison from "./PlayerComparison";
 import aboutContent from "./content/about.json";
 import TeamMonthlyMovements from "./TeamMonthlyMovements";
+import { diffPlayers, loadMonthlyDiff, monthlyDiffPeriod } from "./monthlyDiff";
 import "../styles.css";
 
 const DEFAULT_PLAYER_ID = "player:demo:noname:batter";
@@ -994,34 +995,38 @@ function CombinedDiffRatingTable({ sections }) {
   );
 }
 
-function DiffMovementRankings({ sections }) {
+function DiffMovementRankings({ players, monthly = false, expanded = false }) {
   const rankings = useMemo(() => {
-    const players = sections.flatMap((section) => (section.teams ?? []).flatMap((team) =>
-      ["batter", "pitcher"].flatMap((role) => (team[role === "batter" ? "batters" : "pitchers"] ?? [])
-        .map((player) => ({ ...player, role, team: team.team, league: section.league, delta: toNumber(player.ratingDelta) })))));
     const tieBreak = (a, b) => String(a.name ?? "").localeCompare(String(b.name ?? ""), "ko")
       || String(a.playerId ?? "").localeCompare(String(b.playerId ?? ""));
     return [
-      players.filter((player) => player.delta > 0).sort((a, b) => b.delta - a.delta || tieBreak(a, b)).slice(0, 10),
-      players.filter((player) => player.delta !== null && player.delta < 0).sort((a, b) => a.delta - b.delta || tieBreak(a, b)).slice(0, 10)
+      players.filter((player) => player.delta > 0).sort((a, b) => b.delta - a.delta || tieBreak(a, b)),
+      players.filter((player) => player.delta < 0).sort((a, b) => a.delta - b.delta || tieBreak(a, b))
     ];
-  }, [sections]);
+  }, [players]);
 
   return <div className="diff-movement-grid">
     {rankings.map((players, direction) => {
-      const title = `폼 변동 ${direction === 0 ? "상승" : "하강"} 순위 Top 10`;
-      return <section className="sheet-card diff-movement-card" key={direction} aria-labelledby={`diff-movement-${direction}`}>
-        <h2 id={`diff-movement-${direction}`}>{title}</h2>
+      const title = monthly
+        ? `${direction === 0 ? "상승" : "하락"} 순위${expanded ? "" : " 상위 10명"}`
+        : `폼 변동 ${direction === 0 ? "상승" : "하강"} 순위 Top 10`;
+      const titleId = `diff-movement-${monthly ? "monthly-" : ""}${direction}`;
+      return <section className="sheet-card diff-movement-card" key={direction} aria-labelledby={titleId}>
+        <h2 id={titleId}>{title}</h2>
         <div className="other-table-scroll">
           <table className="other-table diff-movement-table" aria-label={title}>
             <thead><tr><th scope="col">순위</th><th scope="col">선수</th><th scope="col">구단</th><th scope="col">리그</th><th scope="col">역할</th><th scope="col">폼</th><th scope="col">변동</th></tr></thead>
-            <tbody>{players.length ? players.map((player, index) =>
+            <tbody>{players.length ? (expanded ? players : players.slice(0, 10)).map((player, index) =>
               <tr key={`${player.playerId ?? player.name}-${player.role}-${player.league}-${player.team}`}>
                 <td>{index + 1}</td><td><OtherPlayerLink player={player} /></td><td>{player.team}</td>
                 <td>{sectionDisplayName(player.league)}</td><td>{player.role === "batter" ? "타자" : "투수"}</td>
                 <td className={ratingBand(player.rating)}>{formatRating(player.rating)}</td>
-                <td><DailyDeltaWithTooltip value={player.delta} diff={player} role={player.role} /></td>
-              </tr>) : <tr><td colSpan="7" className="diff-movement-empty">{direction === 0 ? "상승" : "하강"}한 선수가 없습니다.</td></tr>}
+                <td>{monthly
+                  ? <span className={`diff-delta ${diffDeltaClass(player.delta)}`}>{Math.abs(player.delta) < 0.05
+                    ? `${player.delta > 0 ? "+" : ""}${player.delta.toPrecision(1)}`
+                    : formatDiffDelta(player.delta)}</span>
+                  : <DailyDeltaWithTooltip value={player.delta} diff={player} role={player.role} />}</td>
+              </tr>) : <tr><td colSpan="7" className="diff-movement-empty">{direction === 0 ? "상승" : "하락"}한 선수가 없습니다.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -1030,12 +1035,54 @@ function DiffMovementRankings({ sections }) {
   </div>;
 }
 
+function MonthlyDiffRankings({ period, loadDay }) {
+  const [players, setPlayers] = useState(null);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setError(false);
+    loadMonthlyDiff(period.gameDates, loadDay).then((result) => {
+      if (active) setPlayers(result);
+    }).catch(() => { if (active) setError(true); });
+    return () => { active = false; };
+  }, [period, loadDay, attempt]);
+  const canExpand = players && [1, -1].some((sign) => players.filter(({ delta }) => delta * sign > 0).length > 10);
+  return <section className="monthly-diff-section" aria-labelledby="monthly-diff-title">
+    <div className="sheet-card team-panel-header">
+      <div><h3 id="monthly-diff-title">최근 30일 전체 선수 폼 변동</h3>
+        <p>시즌의 마지막 기록일까지 1·2군 폼 변동을 합산합니다. 구단과 리그는 기간 내 마지막 기록 기준입니다.</p></div>
+      <p className="monthly-range"><time dateTime={period.startDate}>{period.startDate}</time> – <time dateTime={period.endDate}>{period.endDate}</time></p>
+    </div>
+    {error ? <p className="sheet-card team-panel-note" role="alert">최근 30일 폼 변동을 불러오지 못했습니다. <button type="button" onClick={() => setAttempt(attempt + 1)}>다시 시도</button></p>
+      : players ? <DiffMovementRankings players={players} monthly expanded={expanded} />
+      : <p className="sheet-card team-panel-note" role="status">최근 30일 폼 변동을 불러오는 중입니다.</p>}
+    {canExpand && <button type="button" className="team-more-games" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+      {expanded ? "상위 10명만 보기" : "순위 전체 보기"}
+    </button>}
+  </section>;
+}
+
 function DiffPage() {
   const [dates, setDates] = useState([]);
   const [datesLoaded, setDatesLoaded] = useState(false);
   const [selectedDate, setSelectedDate] = useState("");
+  const [latestDate, setLatestDate] = useState("");
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const dayRequests = useRef(new Map());
+  const loadDay = React.useCallback((date) => {
+    if (!dayRequests.current.has(date)) {
+      const request = fetchRatingDiff(date).catch((error) => {
+        dayRequests.current.delete(date);
+        throw error;
+      });
+      dayRequests.current.set(date, request);
+    }
+    return dayRequests.current.get(date);
+  }, []);
+  const monthlyPeriod = useMemo(() => monthlyDiffPeriod(dates, latestDate), [dates, latestDate]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1048,7 +1095,8 @@ function DiffPage() {
         setDatesLoaded(true);
         const latest = nextDates.some((option) => option.date === result?.latest)
           ? result.latest
-          : nextDates[nextDates.length - 1]?.date ?? "";
+          : nextDates.map(({ date }) => date).sort().at(-1) ?? "";
+        setLatestDate(latest);
         const requestedDate = new URLSearchParams(window.location.search).get("date");
         setSelectedDate(nextDates.some((option) => option.date === requestedDate) ? requestedDate : latest);
       })
@@ -1060,13 +1108,16 @@ function DiffPage() {
     if (!selectedDate) return undefined;
     let cancelled = false;
     setData(null);
-    fetchRatingDiff(selectedDate)
+    loadDay(selectedDate)
       .then((result) => { if (!cancelled) setData(result); })
       .catch((nextError) => { if (!cancelled) setError(nextError); });
     return () => { cancelled = true; };
-  }, [selectedDate]);
+  }, [selectedDate, loadDay]);
 
   const sections = data?.sections ?? [];
+  const dailyPlayers = useMemo(() => diffPlayers(data?.sections ?? []).map((player) => ({
+    ...player, delta: toNumber(player.ratingDelta)
+  })), [data]);
   const meta = data?.meta;
   return (
     <div className="page-shell">
@@ -1109,7 +1160,8 @@ function DiffPage() {
             </div>
           ) : null}
         </section>
-        {!error && data && sections.length > 0 ? <DiffMovementRankings sections={sections} /> : null}
+        {!error && data && sections.length > 0 ? <DiffMovementRankings players={dailyPlayers} /> : null}
+        {monthlyPeriod && <MonthlyDiffRankings period={monthlyPeriod} loadDay={loadDay} />}
       </main>
       <SiteFooter status={meta?.date ? `${meta.date} 기준` : datesLoaded && !dates.length ? undefined : "기준일 확인 중"} />
     </div>

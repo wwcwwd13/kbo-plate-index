@@ -1132,6 +1132,9 @@ h2 {
 }
 
 .diff-movement-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 18px; }
+.monthly-diff-section { margin-top: 24px; }
+.monthly-diff-section .diff-movement-grid { margin-top: 10px; }
+.monthly-diff-section > .team-more-games { margin-top: 10px; }
 .diff-movement-card { min-width: 0; }
 .diff-movement-card h2 { margin: 0; padding: 15px 18px; font-size: 16px; color: var(--brown-dark); }
 .diff-movement-table { min-width: 480px; }
