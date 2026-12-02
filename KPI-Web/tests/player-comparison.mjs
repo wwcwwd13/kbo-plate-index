@@ -64,7 +64,7 @@ assert.equal(released[0].detail, "삼성 (소속 말소) · 투수");
 
 const early = { playerId: "a", points: [{ date: "2026-09-01", rating: 52 }, { date: "2026-09-03", rating: 48 }] };
 const late = { playerId: "b", points: [{ date: "2026-09-04", rating: 49 }] };
-const opening = comparisonTimeline([{ ...early, initialRating: 51 }], { startAtMonthBoundary: true });
+const opening = comparisonTimeline([{ ...early, initialRating: 51 }]);
 assert.deepEqual(opening.dates.slice(0, 2), ["2026-08-31", "2026-09-01"]);
 assert.deepEqual(opening.series[0].values.slice(0, 2), [{ value: 51, observed: null }, { value: 52, observed: "2026-09-01" }]);
 const preview = { playerId: "c", initialRating: 51.1, points: [] };
@@ -74,14 +74,20 @@ assert.deepEqual(series.map((p) => p.values.map((v) => v.value)), [[52, 52, 48, 
 assert.equal(series[0].values[1].observed, "2026-09-01");
 assert.equal(series[0].values[3].observed, "2026-09-03");
 assert.deepEqual(comparisonTimeline([preview]), { dates: [], series: [] });
+const releasedTimeline = comparisonTimeline([
+  { ...early, chartName: "A", released: true, releaseDate: "2026-09-02", contractType: "아시아쿼터" }, late
+]);
+assert.deepEqual(releasedTimeline.series[0].values.map(({ value }) => value), [52, 52, null, null]);
+assert.equal(comparisonTooltipRows(releasedTimeline, "2026-09-02")[0].label, "A · AQ");
+assert.deepEqual(comparisonTooltipRows(releasedTimeline, "2026-09-03"), []);
+assert.deepEqual(comparisonTimeline([{ ...early, released: true, releaseDate: "2026-09-05" }]).dates.at(-1), "2026-09-05");
 const ten = comparisonTimeline(Array.from({ length: 10 }, (_, index) => ({
   chartName: `선수${index + 1}`, slot: index,
   points: [{ date: `2026-09-${String(index + 1).padStart(2, "0")}`, rating: 40 + index }]
 })));
 const tooltip = comparisonTooltipRows(ten, "2026-09-06");
-assert.deepEqual(tooltip.map((row) => row.rating), [45, 44, 43, 42, 41, 40, null, null, null, null]);
+assert.deepEqual(tooltip.map((row) => row.rating), [45, 44, 43, 42, 41, 40]);
 assert.deepEqual(tooltip[0], { label: "선수6", slot: 5, rating: 45 });
 assert.deepEqual(tooltip[5], { label: "선수1", slot: 0, rating: 40 });
-assert.deepEqual(tooltip[6], { label: "선수7", slot: 6, rating: null });
 assert.deepEqual(comparisonTooltipRows(ten, "2026-08-31"), []);
 console.log("Player comparison checks passed.");

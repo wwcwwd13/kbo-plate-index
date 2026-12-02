@@ -51,7 +51,6 @@ const historical = presetsById({ comparisonGroups: groups, rotationTeam: "삼성
 assert.equal(historical["opening-cleanup"], undefined);
 const lgForeign = presetsById({ rotationTeam: "LG" })["team-foreign-trio"];
 assert.deepEqual(lgForeign.playerIds, ["asia", "foreign"]);
-assert.equal(lgForeign.entryNotes.get("foreign"), "소속 말소");
 assert.deepEqual(historical["domestic-aces"].playerIds, ["historical"]);
 assert.deepEqual(historical["team-rotation"].playerIds, ["s0", "s1", "s2", "s3", "s4"]);
 assert.equal(historical["team-rotation"].entryNotes.get("s4"), "23선발");

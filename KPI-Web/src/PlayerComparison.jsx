@@ -16,7 +16,7 @@ const escapeTooltipText = (text) => text.replace(/[&<>]/g, (char) => ({ "&": "&a
 
 function formatComparisonTooltip(timeline, date) {
   const rows = comparisonTooltipRows(timeline, date);
-  if (!rows.some(({ rating }) => rating !== null)) return "";
+  if (!rows.length) return "";
   return [escapeTooltipText(date), ...rows.map(({ label, slot, rating }) =>
     `<div class="compare-tooltip-row"><span class="compare-legend-line" style="--series-color:${seriesColor(slot)};--series-line:${lineType(slot)}"></span><span>${escapeTooltipText(label)}</span><span class="compare-tooltip-score">${score(rating)}</span></div>`
   )].join("");
@@ -96,7 +96,7 @@ function FormChart({ timeline, highlightedPlayerId }) {
         xAxis: { type: "category", data: dates, boundaryGap: dates.length === 1,
           axisLine: { lineStyle: { color: "#c8cdd0" } }, axisTick: { show: false },
           axisLabel: { color: "#5f666a", hideOverlap: true,
-            interval: (_, date) => date.endsWith("-01"), formatter: (date) => `${Number(date.slice(5, 7))}월` } },
+            interval: (_, date) => date.endsWith("-01"), formatter: (date) => date.endsWith("-01") ? `${Number(date.slice(5, 7))}월` : "" } },
         yAxis: { type: "value", min: floor, max: ceiling, splitNumber: 5,
           axisLabel: { color: "#5f666a" }, splitLine: { lineStyle: { color: "#e7e9e9" } } },
         tooltip: { trigger: "axis", renderMode: "html", confine: true, padding: [6, 8], textStyle: { fontSize: 12 }, axisPointer: { type: "line", snap: true },
@@ -235,8 +235,7 @@ export default function PlayerComparison({ teamKey }) {
   }
   const timeline = useMemo(() => comparisonTimeline(selected.filter(({ id }) => histories[id]?.points?.length)
     .map(({ id, slot, player, chartName }) => ({ ...player, slot, chartName, context: preset?.entryNotes?.get(id),
-      initialRating: histories[id].initialRating, points: histories[id].points })),
-    { startAtMonthBoundary: true }), [selected, histories, preset]);
+      initialRating: histories[id].initialRating, points: histories[id].points }))), [selected, histories, preset]);
   const waiting = selected.some(({ id, player }) => player && histories[id] === undefined);
   const hasEmpty = selected.some(({ id, player }) => player && histories[id]?.points?.length === 0);
 
@@ -282,6 +281,8 @@ export default function PlayerComparison({ teamKey }) {
                   <span className="compare-legend-line" aria-hidden="true" />
                   <span className="compare-legend-name">{chartName}</span>
                   {usesComparisonTeam(preset?.id) && preset.entryNotes?.has(id) && <small>{preset.entryNotes.get(id)}</small>}
+                  {player?.contractType === "아시아쿼터" && <small title="아시아쿼터">AQ</small>}
+                  {player?.released && <small>소속 말소</small>}
                   {!player && <small>이 시즌에 없는 선수</small>}
                   {history === null && <button className="compare-retry" type="button" aria-label={`${chartName} 기록 불러오기 재시도`} onClick={() => retry(id)}>다시 시도</button>}
                   {history?.points.length === 0 && <small>{Number.isFinite(history.initialRating) ? `시작 폼 ${score(history.initialRating)}` : "경기 기록 없음"}</small>}

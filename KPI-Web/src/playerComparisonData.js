@@ -60,16 +60,20 @@ export function comparisonName(player, selected) {
 }
 
 // One calendar tick per day. A carried value keeps its last actual observation date.
-export function comparisonTimeline(players, { startAtMonthBoundary = false } = {}) {
+export function comparisonTimeline(players) {
   const dayMs = 86_400_000;
-  const dated = players.filter((player) => player.points.length);
+  const dated = players.filter(({ points }) => points.length).map((player) => {
+    const releaseDate = /^\d{4}-\d{2}-\d{2}$/.test(player.releaseDate ?? "") ? player.releaseDate : null;
+    // When the release date is unknown, use the last documented appearance.
+    const cutoff = player.released ? releaseDate ?? player.points.at(-1).date : null;
+    return { ...player, cutoff, points: cutoff ? player.points.filter(({ date }) => date <= cutoff) : player.points };
+  }).filter(({ points }) => points.length);
   if (!dated.length) return { dates: [], series: [] };
   const starts = dated.map((player) => player.points[0].date).sort();
-  const ends = dated.map((player) => player.points.at(-1).date).sort();
-  const monthStart = Date.parse(startAtMonthBoundary ? `${starts[0].slice(0, 7)}-01` : starts[0]);
+  const ends = dated.map((player) => player.cutoff ?? player.points.at(-1).date).sort();
   const baselineTimes = dated.filter(({ initialRating }) => Number.isFinite(initialRating))
     .map(({ points }) => Date.parse(points[0].date) - dayMs);
-  const start = Math.min(monthStart, ...baselineTimes);
+  const start = Math.min(Date.parse(starts[0]), ...baselineTimes);
   const end = Date.parse(ends.at(-1));
   const dates = [];
   for (let time = start; time <= end; time += dayMs) {
@@ -81,6 +85,7 @@ export function comparisonTimeline(players, { startAtMonthBoundary = false } = {
       ? new Date(Date.parse(player.points[0].date) - dayMs).toISOString().slice(0, 10) : null;
     let last = null;
     return { ...player, values: dates.map((date) => {
+      if (player.cutoff && date > player.cutoff) return { value: null, observed: null };
       if (date === baselineDate) return { value: player.initialRating, observed: null };
       last = points.get(date) ?? last;
       return { value: last?.rating ?? null, observed: last?.date ?? null };
@@ -92,9 +97,10 @@ export function comparisonTimeline(players, { startAtMonthBoundary = false } = {
 export function comparisonTooltipRows({ dates, series }, date) {
   const index = dates.indexOf(date);
   if (index < 0) return [];
-  return series.map((player) => {
+  return series.flatMap((player) => {
     const { value } = player.values[index];
-    const label = player.context ? `${player.chartName} · ${player.context}` : player.chartName;
-    return { label, slot: player.slot, rating: Number.isFinite(value) ? value : null };
-  }).sort((a, b) => (b.rating ?? -Infinity) - (a.rating ?? -Infinity));
+    if (!Number.isFinite(value)) return [];
+    const label = [player.chartName, player.context, player.contractType === "아시아쿼터" && "AQ"].filter(Boolean).join(" · ");
+    return [{ label, slot: player.slot, rating: value }];
+  }).sort((a, b) => b.rating - a.rating);
 }

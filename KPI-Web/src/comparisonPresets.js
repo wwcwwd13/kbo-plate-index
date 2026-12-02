@@ -109,10 +109,7 @@ export function buildComparisonPresets(players, season, {
       id: TEAM_FOREIGN_PRESET, label: "구단별 외국인 전체",
       description: `${rotationTeam}의 자유선발과 아시아쿼터 선수를 비교합니다. 소속 말소 선수도 포함합니다.`,
       emptyMessage: `${rotationTeam}에 비교할 외국인 선수가 없습니다.`,
-      playerIds: teamForeign.map((p) => p.playerId),
-      entryNotes: new Map(teamForeign.map((p) => [p.playerId,
-        [p.contractType === "아시아쿼터" && p.contractType, p.released && "소속 말소"].filter(Boolean).join(" · ")
-      ]).filter(([, note]) => note))
+      playerIds: teamForeign.map((p) => p.playerId)
     },
     {
       id: ROTATION_PRESET, label: "구단별 선발 5인",
