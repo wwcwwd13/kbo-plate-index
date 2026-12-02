@@ -5,6 +5,13 @@ const starter = { playerId: "ace", name: "선발", team: "LG", role: "투수", c
   rating: 65, isDomesticPlayer: true, pitcherUsage: { isStarter: true } };
 const hitter = { playerId: "h", name: "타자", team: "LG", role: "타자", rating: 75 };
 const draftId = "player:kbo:56318:pitcher";
+const draftClasses = [
+  { year: 2026, picks: [
+    { name: "박준현", team: "키움", playerId: draftId },
+    { name: "이호범", team: "삼성", playerId: "player:kbo:56441:pitcher" }
+  ] },
+  { year: 2025, picks: [{ name: "김동현", team: "KT", playerId: "player:kbo:55040:pitcher" }] }
+];
 const players = includeDraftPicks([
   starter, hitter,
   { ...starter, playerId: "asia", rating: 99, isDomesticPlayer: false, contractType: "아시아쿼터" },
@@ -14,28 +21,26 @@ const players = includeDraftPicks([
   { ...starter, playerId: "bullpen", rating: 97, pitcherUsage: { isStarter: false } },
   { ...hitter, playerId: "released", rating: 100, released: true },
   { ...starter, playerId: draftId, team: "두산", rating: null }
-], "2026");
+], draftClasses);
 const domesticOpeners = [{ team: "LG", playerId: "ace", name: "선발", date: "2026-03-29" }];
-const [draft, draft2025, aces, hitters] = buildComparisonPresets(players, "2026", { comparisonGroups: { domesticOpeners } });
-assert.equal(draft.playerIds.length, 10);
-assert.equal(new Set(draft.playerIds).size, 10);
-assert.equal(draft.playerIds[0], draftId);
+const [draft, draft2025, aces, hitters] = buildComparisonPresets(players, "2026", { comparisonGroups: { domesticOpeners, draftClasses } });
+assert.deepEqual(draft.playerIds, draftClasses[0].picks.map((pick) => pick.playerId));
 assert.equal(players.filter((p) => p.playerId === draftId).length, 1);
 assert.equal(players.find((p) => p.playerId === draftId).team, "두산");
-assert.equal(players.find((p) => p.playerId === draft.playerIds[8]).rating, null);
+assert.equal(players.find((p) => p.playerId === draft.playerIds[1]).rating, null);
 assert.deepEqual(aces.playerIds, ["ace"]);
 assert.equal(aces.missingTeams.length, 9);
 assert.deepEqual(hitters.playerIds, ["h"]);
-assert.equal(draft2025.playerIds.length, 10);
-assert.equal(draft2025.playerIds[8], "player:kbo:55040:pitcher");
+assert.deepEqual(draft2025.playerIds, ["player:kbo:55040:pitcher"]);
 assert.ok(draft2025.playerIds.every((id) => players.some((p) => p.playerId === id)));
 const opening = players.map((p) => ({ ...p, pitcherUsage: null }));
-const preview = buildComparisonPresets(opening, "2027", { preview: true, comparisonGroups: { domesticOpeners: [] } });
+const preview = buildComparisonPresets(opening, "2027", { preview: true, comparisonGroups: { domesticOpeners: [], draftClasses } });
 assert.deepEqual(preview[0].playerIds, draft.playerIds);
 assert.deepEqual(preview[2].playerIds, []);
-assert.deepEqual(buildComparisonPresets(opening, "2027", { preview: true })[2].playerIds, []);
+assert.equal(buildComparisonPresets(opening, "2027").find((p) => p.id === "domestic-aces").recordsUnavailable, true);
 
 const groups = {
+  foreignFormerClubs: [{ team: "삼성", playerId: "foreign", releaseDate: "2026-06-27" }],
   openingCleanup: [{ team: "삼성", playerId: hitter.playerId, name: hitter.name, battingOrder: 4 }],
   domesticOpeners: [{ team: "삼성", playerId: "historical", name: "기록투수", date: "2026-03-29" }],
   rotations: [{ team: "LG", playerId: "p", name: "LG선발", starts: 31 },
@@ -48,6 +53,9 @@ assert.equal(participants.find((p) => p.playerId === "h").team, "LG");
 assert.equal(participants.find((p) => p.playerId === "historical").name, "기록투수");
 const presetsById = (options) => Object.fromEntries(buildComparisonPresets(participants, "2026", options).map((p) => [p.id, p]));
 const historical = presetsById({ comparisonGroups: groups, rotationTeam: "삼성" });
+assert.deepEqual(historical["team-foreign-trio"].playerIds, ["foreign"]);
+assert.deepEqual(historical["team-foreign-trio"].playerOverrides.get("foreign"),
+  { team: "삼성", released: true, releaseDate: "2026-06-27" });
 assert.equal(historical["opening-cleanup"], undefined);
 const lgForeign = presetsById({ rotationTeam: "LG" })["team-foreign-trio"];
 assert.deepEqual(lgForeign.playerIds, ["asia", "foreign"]);

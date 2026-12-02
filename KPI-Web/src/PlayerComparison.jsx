@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { fetchPlayerRatingHistories, fetchPlayerRatingHistory, fetchRatingDiff, fetchRatingDiffDates, fetchTeamArchive2026, fetchTeamRatings, OPENING_PREVIEW_MODEL } from "./data";
+import { fetchPlayerRatingHistories, fetchPlayerRatingHistory, fetchTeamRatings, OPENING_PREVIEW_MODEL } from "./data";
 import { selectedSeason } from "./season";
 import { comparisonName, comparisonRoster, comparisonTimeline, comparisonTooltipRows, queueComparisonHistories } from "./playerComparisonData";
-import { buildComparisonPresets, firstDomesticStarters, includeDraftPicks, includeGameParticipants, includeVerifiedForeignContracts } from "./comparisonPresets";
+import { buildComparisonPresets, includeDraftPicks, includeGameParticipants } from "./comparisonPresets";
 import { COMPARISON_LIMIT, DEFAULT_ROTATION_TEAM, comparisonChoiceUrl, comparisonSlots, readComparisonChoice, usesComparisonTeam } from "./comparisonSelection";
 import { KBO_TEAMS } from "./otherStats";
 import { ratingBandAreas } from "./ratingChartAxis";
@@ -131,8 +131,6 @@ export default function PlayerComparison({ teamKey }) {
   const [roster, setRoster] = useState(null);
   const [rosterError, setRosterError] = useState(false);
   const [rosterAttempt, setRosterAttempt] = useState(0);
-  const [openers, setOpeners] = useState(null);
-  const [openersAttempt, setOpenersAttempt] = useState(0);
   const [choice, setChoice] = useState(() => readComparisonChoice(window.location.search));
   const [hoveredPlayerId, setHoveredPlayerId] = useState(null);
   const [gameHistories, setGameHistories] = useState({});
@@ -144,9 +142,9 @@ export default function PlayerComparison({ teamKey }) {
     setRosterError(false);
     fetchTeamRatings(season).then((data) => {
       if (!active) return;
-      const rosterPlayers = includeVerifiedForeignContracts(comparisonRoster(data.sections, teamKey), season);
+      const rosterPlayers = comparisonRoster(data.sections, teamKey);
       const participants = includeGameParticipants(rosterPlayers, data.comparisonGroups);
-      const players = includeDraftPicks(participants, season);
+      const players = includeDraftPicks(participants, data.comparisonGroups?.draftClasses);
       const preview = data.meta?.modelVersion === OPENING_PREVIEW_MODEL;
       setRoster({ players, preview, comparisonGroups: data.comparisonGroups });
     }).catch(() => { if (active) setRosterError(true); });
@@ -154,29 +152,9 @@ export default function PlayerComparison({ teamKey }) {
   }, [season, teamKey, rosterAttempt]);
 
   const rotationTeam = teamKey(choice.team ?? DEFAULT_ROTATION_TEAM);
-  const needsOpeners = choice.presetId === "domestic-aces" && roster && !roster.preview && !openers?.rows;
-  useEffect(() => {
-    if (!needsOpeners) return;
-    const controller = new AbortController();
-    const dates = season === "2026"
-      ? fetchTeamArchive2026().then(({ games }) => games
-        .filter(({ stage }) => ["1군", "정규경기", "정규리그", "정규시즌", "REGULAR"].includes(stage))
-        .map(({ date }) => date))
-      : fetchRatingDiffDates().then(({ dates }) => dates.filter(({ date, gameCount }) => date.startsWith(season) && gameCount > 0)
-        .map(({ date }) => date));
-    dates.then((days) => firstDomesticStarters(roster.players, days, (date) => {
-      controller.signal.throwIfAborted();
-      return fetchRatingDiff(date);
-    }, teamKey))
-      .then((rows) => { if (!controller.signal.aborted) setOpeners({ rows }); })
-      .catch(() => { if (!controller.signal.aborted) setOpeners({ error: true }); });
-    return () => controller.abort();
-  }, [needsOpeners, roster, season, teamKey, openersAttempt]);
-
   const presets = useMemo(() => roster ? buildComparisonPresets(roster.players, season, {
-    preview: roster.preview,
-    comparisonGroups: { ...roster.comparisonGroups, domesticOpeners: roster.preview ? [] : openers?.rows }, rotationTeam
-  }) : [], [roster, season, openers, rotationTeam]);
+    preview: roster.preview, comparisonGroups: roster.comparisonGroups, rotationTeam
+  }) : [], [roster, season, rotationTeam]);
   const preset = presets.find((item) => item.id === choice.presetId);
   const selection = useMemo(() => choice.presetId ? comparisonSlots(preset?.playerIds ?? [], Infinity) : choice.players, [choice, preset]);
   const selected = useMemo(() => {
@@ -233,10 +211,6 @@ export default function PlayerComparison({ teamKey }) {
     setGameHistories((current) => ({ ...current, [id]: undefined }));
     setAttempt((current) => current + 1);
   }
-  function retryOpeners() {
-    setOpeners(null);
-    setOpenersAttempt((value) => value + 1);
-  }
   const timeline = useMemo(() => comparisonTimeline(selected.filter(({ id }) => histories[id]?.points?.length)
     .map(({ id, slot, player, chartName }) => ({ ...player, slot, chartName, context: preset?.entryNotes?.get(id),
       initialRating: histories[id].initialRating, points: histories[id].points }))), [selected, histories, preset]);
@@ -270,10 +244,7 @@ export default function PlayerComparison({ teamKey }) {
             <span>선택 {selection.length}{selection.length <= COMPARISON_LIMIT ? ` / ${COMPARISON_LIMIT}` : ""}명</span>
             {selected.length > 0 && <button type="button" className="compare-clear" onClick={() => choose({ presetId: null, players: [] })}>전체 해제</button>}
           </div></div>
-          {needsOpeners ? <div className="compare-placeholder" role="status">{openers?.error ? <div>
-            시즌 초 선발 기록을 불러오지 못했습니다. <button type="button" onClick={retryOpeners}>다시 시도</button>
-          </div> : "시즌 초 선발 기록을 불러오는 중입니다."}</div>
-          : preset?.recordsUnavailable ? <div className="compare-placeholder" role="status"><div>
+          {preset?.recordsUnavailable ? <div className="compare-placeholder" role="status"><div>
             이 시즌의 선발 명단 데이터를 불러올 수 없습니다. <button type="button" onClick={() => setRosterAttempt(rosterAttempt + 1)}>다시 불러오기</button>
           </div></div>
           : !selected.length ? <p className="compare-placeholder">{preset?.emptyMessage ?? (preset ? "이 시즌에는 프리셋 조건에 맞는 선수가 없습니다." : "비교할 선수를 선택해 주세요.")}</p> : <>

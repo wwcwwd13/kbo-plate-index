@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { fetch2026FinalStandings, fetchOtherStats, fetchPlayerDetail, fetchRatingDiff, fetchRatingDiffDates, fetchTeamArchive2026, fetchTeamRatings, isSeasonAwaitingApi, OPENING_PREVIEW_MODEL } from "./data";
+import { fetch2026FinalStandings, fetchLeagueMonthlyMovements, fetchOtherStats, fetchPlayerDetail, fetchRatingDiff, fetchRatingDiffDates, fetchTeamArchive2026, fetchTeamRatings, isSeasonAwaitingApi, OPENING_PREVIEW_MODEL } from "./data";
 import { selectedRatingModel } from "./ratingModel";
 import { selectedSeason, seasonHref, seasonSwitchUrl } from "./season";
 import modelEffects from "./content/model-effects.json";
@@ -11,7 +11,6 @@ import { initialRatingLines } from "./initialRating";
 import PlayerComparison from "./PlayerComparison";
 import aboutContent from "./content/about.json";
 import TeamMonthlyMovements from "./TeamMonthlyMovements";
-import { diffPlayers, loadMonthlyDiff, monthlyDiffPeriod } from "./monthlyDiff";
 import "../styles.css";
 
 const DEFAULT_PLAYER_ID = "player:demo:noname:batter";
@@ -1035,25 +1034,27 @@ function DiffMovementRankings({ players, monthly = false, expanded = false }) {
   </div>;
 }
 
-function MonthlyDiffRankings({ period, loadDay }) {
-  const [players, setPlayers] = useState(null);
+function MonthlyDiffRankings() {
+  const [period, setPeriod] = useState(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [expanded, setExpanded] = useState(false);
   useEffect(() => {
     let active = true;
     setError(false);
-    loadMonthlyDiff(period.gameDates, loadDay).then((result) => {
-      if (active) setPlayers(result);
+    fetchLeagueMonthlyMovements().then((result) => {
+      if (active) setPeriod(result);
     }).catch(() => { if (active) setError(true); });
     return () => { active = false; };
-  }, [period, loadDay, attempt]);
+  }, [attempt]);
+  if (period && !period.endDate) return null;
+  const players = period?.players;
   const canExpand = players && [1, -1].some((sign) => players.filter(({ delta }) => delta * sign > 0).length > 10);
   return <section className="monthly-diff-section" aria-labelledby="monthly-diff-title">
     <div className="sheet-card team-panel-header">
       <div><h3 id="monthly-diff-title">최근 30일 전체 선수 폼 변동</h3>
         <p>시즌의 마지막 기록일까지 1·2군 폼 변동을 합산합니다. 구단과 리그는 기간 내 마지막 기록 기준입니다.</p></div>
-      <p className="monthly-range"><time dateTime={period.startDate}>{period.startDate}</time> – <time dateTime={period.endDate}>{period.endDate}</time></p>
+      {period && <p className="monthly-range"><time dateTime={period.startDate}>{period.startDate}</time> – <time dateTime={period.endDate}>{period.endDate}</time></p>}
     </div>
     {error ? <p className="sheet-card team-panel-note" role="alert">최근 30일 폼 변동을 불러오지 못했습니다. <button type="button" onClick={() => setAttempt(attempt + 1)}>다시 시도</button></p>
       : players ? <DiffMovementRankings players={players} monthly expanded={expanded} />
@@ -1068,7 +1069,6 @@ function DiffPage() {
   const [dates, setDates] = useState([]);
   const [datesLoaded, setDatesLoaded] = useState(false);
   const [selectedDate, setSelectedDate] = useState("");
-  const [latestDate, setLatestDate] = useState("");
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const dayRequests = useRef(new Map());
@@ -1082,7 +1082,6 @@ function DiffPage() {
     }
     return dayRequests.current.get(date);
   }, []);
-  const monthlyPeriod = useMemo(() => monthlyDiffPeriod(dates, latestDate), [dates, latestDate]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1096,7 +1095,6 @@ function DiffPage() {
         const latest = nextDates.some((option) => option.date === result?.latest)
           ? result.latest
           : nextDates.map(({ date }) => date).sort().at(-1) ?? "";
-        setLatestDate(latest);
         const requestedDate = new URLSearchParams(window.location.search).get("date");
         setSelectedDate(nextDates.some((option) => option.date === requestedDate) ? requestedDate : latest);
       })
@@ -1115,9 +1113,10 @@ function DiffPage() {
   }, [selectedDate, loadDay]);
 
   const sections = data?.sections ?? [];
-  const dailyPlayers = useMemo(() => diffPlayers(data?.sections ?? []).map((player) => ({
-    ...player, delta: toNumber(player.ratingDelta)
-  })), [data]);
+  const dailyPlayers = useMemo(() => (data?.sections ?? []).flatMap((section) => (section.teams ?? []).flatMap((team) =>
+    [["batter", team.batters], ["pitcher", team.pitchers]].flatMap(([role, players]) => (players ?? []).map((player) => ({
+      ...player, role, team: team.team, league: section.league, delta: toNumber(player.ratingDelta)
+    }))))), [data]);
   const meta = data?.meta;
   return (
     <div className="page-shell">
@@ -1161,7 +1160,7 @@ function DiffPage() {
           ) : null}
         </section>
         {!error && data && sections.length > 0 ? <DiffMovementRankings players={dailyPlayers} /> : null}
-        {monthlyPeriod && <MonthlyDiffRankings period={monthlyPeriod} loadDay={loadDay} />}
+        <MonthlyDiffRankings />
       </main>
       <SiteFooter status={meta?.date ? `${meta.date} 기준` : datesLoaded && !dates.length ? undefined : "기준일 확인 중"} />
     </div>

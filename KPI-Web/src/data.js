@@ -146,6 +146,11 @@ export async function fetchTeamMonthlyMovements(team, season = selectedSeason())
   return fetchJson(apiPath("/api/team-form-movements", { team }, season));
 }
 
+export async function fetchLeagueMonthlyMovements() {
+  if (isSeasonAwaitingApi()) return { startDate: null, endDate: null, players: [] };
+  return fetchJson(apiPath("/api/league-monthly-form-movements"));
+}
+
 export async function fetchPlayerRatingHistory(playerId) {
   if (!isLocalHost() && !configuredApiBase()) throw new Error("KPI API is not configured");
   return fetchJson(apiPath("/api/player-form-history", { player_id: playerId }));
