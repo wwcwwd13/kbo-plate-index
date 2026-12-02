@@ -1,12 +1,15 @@
-import draft from "./content/draft-2026-round-one.json" with { type: "json" };
+import draft2025 from "./content/draft-2025-round-one.json" with { type: "json" };
+import draft2026 from "./content/draft-2026-round-one.json" with { type: "json" };
 import { KBO_TEAMS, ratingOrder } from "./otherStats.js";
-import { DEFAULT_ROTATION_TEAM, FOREIGN_TRIO_PRESET, ROTATION_PRESET } from "./comparisonSelection.js";
+import { DEFAULT_ROTATION_TEAM, TEAM_FOREIGN_PRESET, ROTATION_PRESET } from "./comparisonSelection.js";
+
+const drafts = [[2026, draft2026], [2025, draft2025]];
 
 // A drafted player can have a KBO identity but no rating snapshot yet.
 export function includeDraftPicks(players, season) {
   if (!players.length || !["2026", "2027"].includes(String(season))) return players;
   const ids = new Set(players.map((player) => player.playerId));
-  const unrated = draft.picks.filter((pick) => !ids.has(pick.playerId)).map(({ name, team, playerId }) => {
+  const unrated = drafts.flatMap(([, draft]) => draft.picks).filter((pick) => !ids.has(pick.playerId)).map(({ name, team, playerId }) => {
     const [, , shortId, roleCode] = playerId.split(":");
     const role = roleCode === "pitcher" ? "투수" : "타자";
     return { playerId, name, team, shortId, role, detail: `${team} 지명 · ${role}`, rating: null };
@@ -18,11 +21,11 @@ export function includeDraftPicks(players, season) {
 // current ratings roster no longer lists them or they have no modeled PA yet.
 export function includeGameParticipants(players, groups) {
   const byId = new Map(players.map((player) => [player.playerId, player]));
-  for (const [entries, role] of [[groups?.openingCleanup, "타자"], [groups?.rotations, "투수"], [groups?.domesticOpeners, "투수"]]) {
+  for (const entries of [groups?.rotations, groups?.domesticOpeners]) {
     for (const { playerId, name, team } of entries ?? []) {
       if (!playerId || !name || byId.has(playerId)) continue;
       const shortId = playerId.match(/^player:kbo:(\d+):/)?.[1] ?? playerId;
-      byId.set(playerId, { playerId, shortId, name, team, role, detail: `${team} 경기 당시 · ${role} · ${shortId}`, rating: null });
+      byId.set(playerId, { playerId, shortId, name, team, role: "투수", detail: `${team} 경기 당시 · 투수 · ${shortId}`, rating: null });
     }
   }
   return [...byId.values()];
@@ -73,23 +76,17 @@ export function buildComparisonPresets(players, season, {
   preview = false, comparisonGroups = null, rotationTeam = DEFAULT_ROTATION_TEAM
 } = {}) {
   const domesticOpeners = comparisonGroups?.domesticOpeners;
-  const openers = comparisonGroups?.openingCleanup;
   const rotation = comparisonGroups?.rotations?.filter((row) => row.team === rotationTeam).slice(0, 5);
-  const orderAtGame = (row) => `${row.team} ${row.battingOrder}번`;
-  const foreign = players.filter((p) => !p.released && p.contractType === "자유선발").sort(ratingOrder);
-  const foreignHitters = KBO_TEAMS.map((team) => foreign.find((p) => p.team === team && p.role === "타자"));
+  const foreign = players.filter((p) => ["자유선발", "아시아쿼터"].includes(p.contractType)).sort(ratingOrder);
+  const foreignHitters = KBO_TEAMS.map((team) => foreign.find((p) => p.team === team && p.role === "타자" && p.contractType === "자유선발" && !p.released));
   const teamForeign = foreign.filter((p) => p.team === rotationTeam);
-  const foreignTrio = [
-    ...teamForeign.filter((p) => p.role === "타자").slice(0, 1),
-    ...teamForeign.filter((p) => p.role === "투수").slice(0, 2)
-  ];
   return [
-    {
-      id: "draft-2026-r1", label: "2026 신인 1라운드",
-      description: "2026 신인 드래프트 1라운드 지명 순서입니다. 키움은 KIA에서 넘겨받은 지명권을 포함해 두 명을 지명했습니다.",
+    ...drafts.map(([year, draft]) => ({
+      id: `draft-${year}-r1`, label: `${year} 신인 1라운드`,
+      description: `${year} 신인 드래프트 1라운드 지명 순서입니다. 그래프는 선택한 시즌의 폼을 표시합니다.`,
       sourceUrl: draft.sourceUrl,
       playerIds: draft.picks.map((pick) => pick.playerId)
-    },
+    })),
     {
       id: "domestic-aces", label: "구단별 국내 1선발",
       description: `${season}년 1군 정규시즌에 각 구단에서 가장 먼저 선발 등판한 국내 투수입니다.`,
@@ -103,23 +100,19 @@ export function buildComparisonPresets(players, season, {
       ...clubLeaders(players.filter((p) => p.role === "타자"))
     },
     {
-      id: "opening-cleanup", label: "개막전 4번 타자",
-      description: `${season}년 구단별 첫 1군 정규시즌 경기에서 선발 4번 타자로 출전한 선수입니다.`,
-      emptyMessage: "이 시즌의 개막전 선발 타순이 없습니다.",
-      missingTeams: openers?.length ? KBO_TEAMS.filter((team) => !openers.some((row) => row.team === team)) : [],
-      ...recordedGroup(openers, orderAtGame)
-    },
-    {
       id: "foreign-hitters", label: "구단별 외국인 타자",
       description: "10개 구단에서 자유선발 계약으로 소속된 외국인 타자를 한 명씩 비교합니다.",
       playerIds: foreignHitters.filter(Boolean).map((p) => p.playerId),
       missingTeams: KBO_TEAMS.filter((_, index) => !foreignHitters[index])
     },
     {
-      id: FOREIGN_TRIO_PRESET, label: "구단별 외국인 3인",
-      description: `${rotationTeam}의 자유선발 외국인 타자 1명과 투수 최대 2명을 비교합니다.`,
-      emptyMessage: `${rotationTeam}에 비교할 자유선발 외국인 선수가 없습니다.`,
-      playerIds: foreignTrio.map((p) => p.playerId)
+      id: TEAM_FOREIGN_PRESET, label: "구단별 외국인 전체",
+      description: `${rotationTeam}의 자유선발과 아시아쿼터 선수를 비교합니다. 소속 말소 선수도 포함합니다.`,
+      emptyMessage: `${rotationTeam}에 비교할 외국인 선수가 없습니다.`,
+      playerIds: teamForeign.map((p) => p.playerId),
+      entryNotes: new Map(teamForeign.map((p) => [p.playerId,
+        [p.contractType === "아시아쿼터" && p.contractType, p.released && "소속 말소"].filter(Boolean).join(" · ")
+      ]).filter(([, note]) => note))
     },
     {
       id: ROTATION_PRESET, label: "구단별 선발 5인",

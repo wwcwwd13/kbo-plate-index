@@ -9,6 +9,7 @@ import { ratingBandAreas } from "./ratingChartAxis";
 import "./playerComparison.css";
 
 const COLORS = ["#225c87", "#a84829", "#157866", "#7853a1", "#9b6813", "#ab4774", "#376cac", "#657c2b", "#665455", "#167e94"];
+const seriesColor = (slot) => COLORS[slot] ?? `hsl(${(slot * 137.508) % 360}, 65%, 34%)`;
 const lineType = (slot) => slot >= 5 ? "dashed" : "solid";
 const score = (rating) => Number.isFinite(rating) ? rating.toFixed(1) : "—";
 const escapeTooltipText = (text) => text.replace(/[&<>]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[char]);
@@ -17,7 +18,7 @@ function formatComparisonTooltip(timeline, date) {
   const rows = comparisonTooltipRows(timeline, date);
   if (!rows.some(({ rating }) => rating !== null)) return "";
   return [escapeTooltipText(date), ...rows.map(({ label, slot, rating }) =>
-    `<div class="compare-tooltip-row"><span class="compare-legend-line" style="--series-color:${COLORS[slot]};--series-line:${lineType(slot)}"></span><span>${escapeTooltipText(label)}</span><span class="compare-tooltip-score">${score(rating)}</span></div>`
+    `<div class="compare-tooltip-row"><span class="compare-legend-line" style="--series-color:${seriesColor(slot)};--series-line:${lineType(slot)}"></span><span>${escapeTooltipText(label)}</span><span class="compare-tooltip-score">${score(rating)}</span></div>`
   )].join("");
 }
 
@@ -86,7 +87,7 @@ function FormChart({ timeline, highlightedPlayerId }) {
       chart = echarts.init(element.current);
       chartRef.current = chart;
       const { dates, series } = timeline;
-      const ratings = series.flatMap((p) => p.points.map((point) => point.rating));
+      const ratings = series.flatMap((p) => p.values.map(({ value }) => value).filter(Number.isFinite));
       const floor = Math.floor((Math.min(...ratings) - 1) / 2) * 2;
       const ceiling = Math.ceil((Math.max(...ratings) + 1) / 2) * 2;
       chart.setOption({
@@ -106,7 +107,7 @@ function FormChart({ timeline, highlightedPlayerId }) {
           symbolSize: (_, params) => p.values[params.dataIndex].observed === dates[params.dataIndex] ? 4 : 0,
           emphasis: { focus: "series", lineStyle: { width: 3 } },
           blur: { itemStyle: { opacity: 0.2 }, lineStyle: { opacity: 0.2 } },
-          itemStyle: { color: COLORS[p.slot] }, lineStyle: { width: 2, type: lineType(p.slot), color: COLORS[p.slot] } }))
+          itemStyle: { color: seriesColor(p.slot) }, lineStyle: { width: 2, type: lineType(p.slot), color: seriesColor(p.slot) } }))
       });
       if (highlightedRef.current) highlightComparisonSeries(chart, highlightedRef.current);
       if (typeof ResizeObserver !== "undefined") {
@@ -176,7 +177,7 @@ export default function PlayerComparison({ teamKey }) {
     comparisonGroups: { ...roster.comparisonGroups, domesticOpeners: roster.preview ? [] : openers?.rows }, rotationTeam
   }) : [], [roster, season, openers, rotationTeam]);
   const preset = presets.find((item) => item.id === choice.presetId);
-  const selection = useMemo(() => choice.presetId ? comparisonSlots(preset?.playerIds ?? []) : choice.players, [choice, preset]);
+  const selection = useMemo(() => choice.presetId ? comparisonSlots(preset?.playerIds ?? [], Infinity) : choice.players, [choice, preset]);
   const selected = useMemo(() => {
     if (!roster) return [];
     const byId = new Map(roster.players.map((p) => [p.playerId, p]));
@@ -216,6 +217,7 @@ export default function PlayerComparison({ teamKey }) {
   function toggle(id) {
     const next = selection.filter((p) => p.id !== id);
     if (next.length === selection.length) {
+      if (next.length >= COMPARISON_LIMIT) return;
       const slot = COLORS.findIndex((_, index) => !next.some((p) => p.slot === index));
       if (slot < 0) return;
       next.push({ id, slot });
@@ -232,7 +234,8 @@ export default function PlayerComparison({ teamKey }) {
     setOpenersAttempt((value) => value + 1);
   }
   const timeline = useMemo(() => comparisonTimeline(selected.filter(({ id }) => histories[id]?.points?.length)
-    .map(({ id, slot, player, chartName }) => ({ ...player, slot, chartName, context: preset?.entryNotes?.get(id), points: histories[id].points })),
+    .map(({ id, slot, player, chartName }) => ({ ...player, slot, chartName, context: preset?.entryNotes?.get(id),
+      initialRating: histories[id].initialRating, points: histories[id].points })),
     { startAtMonthBoundary: true }), [selected, histories, preset]);
   const waiting = selected.some(({ id, player }) => player && histories[id] === undefined);
   const hasEmpty = selected.some(({ id, player }) => player && histories[id]?.points?.length === 0);
@@ -261,7 +264,7 @@ export default function PlayerComparison({ teamKey }) {
         <PlayerPicker players={roster.players} selected={selected} onToggle={toggle} />
         <section className="sheet-card compare-panel" aria-labelledby="compare-graph-title">
           <div className="compare-panel-heading"><h3 id="compare-graph-title">폼 추이</h3><div className="compare-selection-count">
-            <span>선택 {selection.length} / {COMPARISON_LIMIT}명</span>
+            <span>선택 {selection.length}{selection.length <= COMPARISON_LIMIT ? ` / ${COMPARISON_LIMIT}` : ""}명</span>
             {selected.length > 0 && <button type="button" className="compare-clear" onClick={() => choose({ presetId: null, players: [] })}>전체 해제</button>}
           </div></div>
           {needsOpeners ? <div className="compare-placeholder" role="status">{openers?.error ? <div>
@@ -274,7 +277,7 @@ export default function PlayerComparison({ teamKey }) {
             <ul className="compare-legend" aria-label="비교할 선수">
               {selected.map(({ id, slot, player, chartName }) => {
                 const history = player ? histories[id] : undefined;
-                return <li key={id} style={{ "--series-color": COLORS[slot], "--series-line": lineType(slot) }} aria-busy={Boolean(player && history === undefined)}
+                return <li key={id} style={{ "--series-color": seriesColor(slot), "--series-line": lineType(slot) }} aria-busy={Boolean(player && history === undefined)}
                   onMouseEnter={() => setHoveredPlayerId(id)} onMouseLeave={() => setHoveredPlayerId(null)}>
                   <span className="compare-legend-line" aria-hidden="true" />
                   <span className="compare-legend-name">{chartName}</span>

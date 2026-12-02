@@ -64,6 +64,9 @@ assert.equal(released[0].detail, "삼성 (소속 말소) · 투수");
 
 const early = { playerId: "a", points: [{ date: "2026-09-01", rating: 52 }, { date: "2026-09-03", rating: 48 }] };
 const late = { playerId: "b", points: [{ date: "2026-09-04", rating: 49 }] };
+const opening = comparisonTimeline([{ ...early, initialRating: 51 }], { startAtMonthBoundary: true });
+assert.deepEqual(opening.dates.slice(0, 2), ["2026-08-31", "2026-09-01"]);
+assert.deepEqual(opening.series[0].values.slice(0, 2), [{ value: 51, observed: null }, { value: 52, observed: "2026-09-01" }]);
 const preview = { playerId: "c", initialRating: 51.1, points: [] };
 const { dates, series } = comparisonTimeline([early, late, preview]);
 assert.deepEqual(dates, ["2026-09-01", "2026-09-02", "2026-09-03", "2026-09-04"]);

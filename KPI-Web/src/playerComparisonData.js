@@ -3,17 +3,20 @@ import { ratingOrder } from "./otherStats.js";
 // Keep promises per player so overlapping selections can reuse work in flight.
 export function queueComparisonHistories(requests, ids, loadOne, loadGroup) {
   const missing = [...new Set(ids)].filter((id) => !requests.has(id));
-  if (!missing.length) return;
-  if (missing.length === 1) {
-    requests.set(missing[0], loadOne(missing[0]));
-    return;
-  }
-  const batch = loadGroup(missing).then(({ histories }) => new Map(histories.map((history) => [history.playerId, history])));
-  for (const id of missing) {
-    requests.set(id, batch.then((histories) => {
-      if (!histories.has(id)) throw new Error("Player history is unavailable");
-      return histories.get(id);
-    }));
+  // The batch endpoint accepts up to ten player IDs.
+  for (let index = 0; index < missing.length; index += 10) {
+    const group = missing.slice(index, index + 10);
+    if (group.length === 1) {
+      requests.set(group[0], loadOne(group[0]));
+      continue;
+    }
+    const batch = loadGroup(group).then(({ histories }) => new Map(histories.map((history) => [history.playerId, history])));
+    for (const id of group) {
+      requests.set(id, batch.then((histories) => {
+        if (!histories.has(id)) throw new Error("Player history is unavailable");
+        return histories.get(id);
+      }));
+    }
   }
 }
 
@@ -58,20 +61,27 @@ export function comparisonName(player, selected) {
 
 // One calendar tick per day. A carried value keeps its last actual observation date.
 export function comparisonTimeline(players, { startAtMonthBoundary = false } = {}) {
+  const dayMs = 86_400_000;
   const dated = players.filter((player) => player.points.length);
   if (!dated.length) return { dates: [], series: [] };
   const starts = dated.map((player) => player.points[0].date).sort();
   const ends = dated.map((player) => player.points.at(-1).date).sort();
-  const start = Date.parse(startAtMonthBoundary ? `${starts[0].slice(0, 7)}-01` : starts[0]);
+  const monthStart = Date.parse(startAtMonthBoundary ? `${starts[0].slice(0, 7)}-01` : starts[0]);
+  const baselineTimes = dated.filter(({ initialRating }) => Number.isFinite(initialRating))
+    .map(({ points }) => Date.parse(points[0].date) - dayMs);
+  const start = Math.min(monthStart, ...baselineTimes);
   const end = Date.parse(ends.at(-1));
   const dates = [];
-  for (let time = start; time <= end; time += 86_400_000) {
+  for (let time = start; time <= end; time += dayMs) {
     dates.push(new Date(time).toISOString().slice(0, 10));
   }
   const series = dated.map((player) => {
     const points = new Map(player.points.map((point) => [point.date, point]));
+    const baselineDate = Number.isFinite(player.initialRating)
+      ? new Date(Date.parse(player.points[0].date) - dayMs).toISOString().slice(0, 10) : null;
     let last = null;
     return { ...player, values: dates.map((date) => {
+      if (date === baselineDate) return { value: player.initialRating, observed: null };
       last = points.get(date) ?? last;
       return { value: last?.rating ?? null, observed: last?.date ?? null };
     }) };
