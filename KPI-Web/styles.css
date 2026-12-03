@@ -133,7 +133,7 @@ h1 {
 .brand-mark {
   display: block;
   width: 29px;
-  height: 32px;
+  height: 29px;
   flex-shrink: 0;
 }
 
@@ -1371,7 +1371,7 @@ h2 {
 
   .brand-mark {
     width: 25px;
-    height: 28px;
+    height: 25px;
   }
 
   .top-nav a {

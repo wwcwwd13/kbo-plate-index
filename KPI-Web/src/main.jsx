@@ -399,11 +399,7 @@ function PageHeader() {
     <header className="page-header">
       <div className="header-main">
         <a className="brand-link" href={homeHref()} aria-label="오늘의 폼 메인 페이지">
-          <svg className="brand-mark" viewBox="0 0 32 36" aria-hidden="true" focusable="false">
-            <path d="M16 1 31 16 16 35 1 16Z" fill="#65452b" />
-            <path d="M8 21v-5m8 10V12m8 9V8" stroke="#fffdf8" strokeWidth="2.4" />
-            <path d="m7 16 9-5 8-3" fill="none" stroke="#d0b388" strokeWidth="1.5" />
-          </svg>
+          <img className="brand-mark" src={`${siteRelativePrefix()}favicon.svg`} alt="" />
           <h1>오늘의 폼</h1>
         </a>
         <nav className="top-nav" aria-label="주요 메뉴">
