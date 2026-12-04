@@ -3,7 +3,7 @@ import { fetchPlayerRatingHistories, fetchPlayerRatingHistory, fetchTeamRatings,
 import { selectedSeason } from "./season";
 import { comparisonName, comparisonRoster, comparisonTimeline, comparisonTooltipRows, queueComparisonHistories } from "./playerComparisonData";
 import { buildComparisonPresets, includeDraftPicks, includeGameParticipants } from "./comparisonPresets";
-import { COMPARISON_LIMIT, DEFAULT_ROTATION_TEAM, comparisonChoiceUrl, comparisonSlots, readComparisonChoice, usesComparisonTeam } from "./comparisonSelection";
+import { COMPARISON_LIMIT, DEFAULT_COMPARISON_TEAM, comparisonChoiceUrl, comparisonSlots, readComparisonChoice, usesComparisonTeam } from "./comparisonSelection";
 import { KBO_TEAMS } from "./otherStats";
 import { ratingBandAreas } from "./ratingChartAxis";
 import "./playerComparison.css";
@@ -165,10 +165,16 @@ export default function PlayerComparison({ teamKey }) {
     return () => { active = false; };
   }, [season, teamKey, rosterAttempt]);
 
-  const rotationTeam = teamKey(choice.team ?? DEFAULT_ROTATION_TEAM);
+  const requestedTeam = teamKey(choice.team);
+  const comparisonTeam = KBO_TEAMS.includes(requestedTeam) ? requestedTeam : DEFAULT_COMPARISON_TEAM;
   const presets = useMemo(() => roster ? buildComparisonPresets(roster.players, season, {
-    preview: roster.preview, comparisonGroups: roster.comparisonGroups, rotationTeam
-  }) : [], [roster, season, rotationTeam]);
+    preview: roster.preview, comparisonGroups: roster.comparisonGroups, comparisonTeam
+  }) : [], [roster, season, comparisonTeam]);
+  const presetRows = [
+    { label: "프리셋", items: presets.filter((item) => !item.category && !usesComparisonTeam(item.id)) },
+    { label: "구단별", items: presets.filter((item) => usesComparisonTeam(item.id)), teamRow: true },
+    { label: "트레이드", items: presets.filter((item) => item.category === "trade") }
+  ];
   const preset = presets.find((item) => item.id === choice.presetId);
   const selection = useMemo(() => choice.presetId ? comparisonSlots(preset?.playerIds ?? [], Infinity) : choice.players, [choice, preset]);
   const selected = useMemo(() => {
@@ -238,22 +244,24 @@ export default function PlayerComparison({ teamKey }) {
       : !roster ? <p className="sheet-card compare-note" role="status">선수 명단을 불러오는 중입니다.</p>
       : !roster.players.length ? <p className="sheet-card compare-note">이 시즌에 비교할 수 있는 선수가 없습니다.</p>
       : <>
-        {[["프리셋", undefined], ["트레이드", "trade"]].map(([label, category]) => (
-          <div key={label} className="compare-presets" role="group" aria-label={`비교 ${label}`}>
-            <strong>{label}</strong>
-            {presets.filter((item) => item.category === category).map((item) => (
-              <button key={item.id} type="button" aria-pressed={item.id === choice.presetId}
-                onClick={() => choose({ presetId: item.id, players: [], team: usesComparisonTeam(item.id) ? rotationTeam : undefined })}>
-                {item.label}
-              </button>
-            ))}
-          </div>
+        {presetRows.map(({ label, items, teamRow }) => (
+          <React.Fragment key={label}>
+            <div className="compare-presets" role="group" aria-label={`비교 ${label}`}>
+              <strong>{label}</strong>
+              {items.map((item) => (
+                <button key={item.id} type="button" aria-pressed={item.id === choice.presetId}
+                  onClick={() => choose({ presetId: item.id, players: [], team: teamRow ? comparisonTeam : undefined })}>
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            {teamRow && usesComparisonTeam(preset?.id) && <div className="compare-rotation-teams" role="group" aria-label="비교할 구단">
+              <strong>구단</strong>
+              {KBO_TEAMS.map((team) => <button key={team} type="button" aria-pressed={team === comparisonTeam}
+                onClick={() => choose({ presetId: preset.id, players: [], team })}>{team}</button>)}
+            </div>}
+          </React.Fragment>
         ))}
-        {usesComparisonTeam(preset?.id) && <div className="compare-rotation-teams" role="group" aria-label="비교할 구단">
-          <strong>구단</strong>
-          {KBO_TEAMS.map((team) => <button key={team} type="button" aria-pressed={team === rotationTeam}
-            onClick={() => choose({ presetId: preset.id, players: [], team })}>{team}</button>)}
-        </div>}
         {preset && <p className="compare-preset-note" role="status">{preset.description}
           {preset.missingTeams?.length > 0 && ` · 선정 선수 없는 구단 ${preset.missingTeams.join(", ")}`}
           {preset.sourceUrl && <> · <a href={preset.sourceUrl} target="_blank" rel="noreferrer">지명 명단 출처</a></>}</p>}

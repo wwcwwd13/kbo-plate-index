@@ -23,6 +23,8 @@ assert.deepEqual(readComparisonChoice(nextRotation.search), { presetId: "team-ro
 assert.equal(readComparisonChoice("?preset=team-rotation").team, "삼성");
 assert.equal(new URL(comparisonChoiceUrl(rotationUrl, { presetId: null, players: customPlayers })).searchParams.has("team"), false);
 assert.equal(new URL(comparisonChoiceUrl(rotationUrl, { presetId: "opening-cleanup", players: [] })).searchParams.has("team"), false);
+const rookieUrl = new URL(comparisonChoiceUrl(baseUrl, { presetId: "team-draft-2025", team: "키움", players: [] }));
+assert.deepEqual(readComparisonChoice(rookieUrl.search), { presetId: "team-draft-2025", team: "키움", players: [] });
 
 const requests = new Map();
 const groups = [];
@@ -41,6 +43,10 @@ assert.deepEqual(groups, [["a", "b", "unavailable"]]);
 assert.deepEqual(singles, ["c"]);
 assert.equal((await requests.get("a")).playerId, "a");
 await unavailable;
+queueComparisonHistories(requests, ["unrated", "c", "d"], loadOne, async () => ({
+  histories: [{ playerId: "d", points: [] }], missingPlayerIds: ["unrated"]
+}));
+assert.deepEqual(await requests.get("unrated"), { playerId: "unrated", initialRating: null, points: [] });
 requests.delete("unavailable");
 queueComparisonHistories(requests, ["a", "unavailable"], loadOne, loadGroup);
 assert.equal((await requests.get("unavailable")).playerId, "unavailable");

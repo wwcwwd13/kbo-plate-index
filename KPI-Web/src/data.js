@@ -62,10 +62,11 @@ function attachApiAssetUrls(data, apiBase) {
   };
 }
 
-async function fetchJson(path) {
+async function fetchJson(path, { notFound } = {}) {
   // Revalidate stored responses so unchanged JSON can use an empty 304 reply.
   // The browser merges that reply with its cached body automatically.
   const response = await fetch(path, { cache: "no-cache" });
+  if (response.status === 404 && notFound !== undefined) return notFound;
   if (!response.ok) throw new Error("HTTP " + response.status);
   return response.json();
 }
@@ -153,7 +154,9 @@ export async function fetchLeagueMonthlyMovements() {
 
 export async function fetchPlayerRatingHistory(playerId) {
   if (!isLocalHost() && !configuredApiBase()) throw new Error("KPI API is not configured");
-  return fetchJson(apiPath("/api/player-form-history", { player_id: playerId }));
+  return fetchJson(apiPath("/api/player-form-history", { player_id: playerId }), {
+    notFound: { playerId, initialRating: null, points: [] }
+  });
 }
 
 export async function fetchPlayerRatingHistories(playerIds) {

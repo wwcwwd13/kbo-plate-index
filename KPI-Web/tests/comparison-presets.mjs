@@ -52,17 +52,23 @@ const participants = includeGameParticipants(players, groups);
 assert.equal(participants.find((p) => p.playerId === "h").team, "LG");
 assert.equal(participants.find((p) => p.playerId === "historical").name, "기록투수");
 const presetsById = (options) => Object.fromEntries(buildComparisonPresets(participants, "2026", options).map((p) => [p.id, p]));
-const historical = presetsById({ comparisonGroups: groups, rotationTeam: "삼성" });
+const historical = presetsById({ comparisonGroups: groups, comparisonTeam: "삼성" });
 assert.deepEqual(historical["team-foreign-trio"].playerIds, ["foreign"]);
 assert.deepEqual(historical["team-foreign-trio"].playerOverrides.get("foreign"),
   { team: "삼성", released: true, releaseDate: "2026-06-27" });
 assert.equal(historical["opening-cleanup"], undefined);
-const lgForeign = presetsById({ rotationTeam: "LG" })["team-foreign-trio"];
+const lgForeign = presetsById({ comparisonTeam: "LG" })["team-foreign-trio"];
 assert.deepEqual(lgForeign.playerIds, ["asia", "foreign"]);
 assert.deepEqual(historical["domestic-aces"].playerIds, ["historical"]);
 assert.deepEqual(historical["team-rotation"].playerIds, ["s0", "s1", "s2", "s3", "s4"]);
 assert.equal(historical["team-rotation"].entryNotes.get("s4"), "23선발");
-assert.deepEqual(presetsById({ comparisonGroups: groups, rotationTeam: "LG" })["team-rotation"].playerIds, ["p"]);
+assert.deepEqual(presetsById({ comparisonGroups: groups, comparisonTeam: "LG" })["team-rotation"].playerIds, ["p"]);
+const kiwoom = presetsById({ comparisonTeam: "키움" });
+assert.equal(kiwoom["team-draft-2025"].playerIds.length, 14);
+assert.equal(kiwoom["team-draft-2026"].playerIds.length, 13);
+assert.equal(kiwoom["team-draft-2026"].playerIds[0], draftId);
+assert.ok(kiwoom["team-draft-2025"].playerIds.every((id) => players.some((p) => p.playerId === id)));
+assert.ok(presetsById({ comparisonTeam: "KIA" })["team-draft-2025"].playerIds.includes("player:kbo:55659:pitcher"));
 const empty = buildComparisonPresets(opening, "2027", {
   preview: true, comparisonGroups: { openingCleanup: [], rotations: [] }
 });

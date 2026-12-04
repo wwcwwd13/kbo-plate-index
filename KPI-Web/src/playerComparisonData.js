@@ -10,7 +10,10 @@ export function queueComparisonHistories(requests, ids, loadOne, loadGroup) {
       requests.set(group[0], loadOne(group[0]));
       continue;
     }
-    const batch = loadGroup(group).then(({ histories }) => new Map(histories.map((history) => [history.playerId, history])));
+    const batch = loadGroup(group).then(({ histories, missingPlayerIds = [] }) => new Map([
+      ...histories.map((history) => [history.playerId, history]),
+      ...missingPlayerIds.map((playerId) => [playerId, { playerId, initialRating: null, points: [] }])
+    ]));
     for (const id of group) {
       requests.set(id, batch.then((histories) => {
         if (!histories.has(id)) throw new Error("Player history is unavailable");
