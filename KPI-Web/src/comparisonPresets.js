@@ -5,32 +5,32 @@ const foreignContracts = new Set(["자유선발", "아시아쿼터", "부상 대
 
 const trades2026 = [
   {
-    id: "trade-2026-11-20",
-    label: "임지열 ↔ 정철원",
-    description: "2026년 11월 20일 · 임지열 키움 → 롯데 / 정철원 롯데 → 키움",
-    sourceUrl: "https://m.heroesbaseball.co.kr/story/heroesNews/view.do?num=22743",
-    playerIds: ["player:kbo:64340:batter", "player:kbo:68242:pitcher"]
-  },
-  {
-    id: "trade-2026-07-23",
-    label: "하주석 ↔ 이형범",
-    description: "2026년 7월 23일 · 하주석 한화 → KIA / 이형범 KIA → 한화",
-    sourceUrl: "https://www.yna.co.kr/view/AKR20260723192800007",
-    playerIds: ["player:kbo:62700:batter", "player:kbo:62951:pitcher"]
+    id: "trade-2026-04-14",
+    label: "손아섭 ↔ 이교훈",
+    description: "손아섭 한화 → 두산 / 이교훈과 현금 1억 5천만 원 두산 → 한화",
+    sourceUrl: "https://www.yna.co.kr/view/AKR20260414075200007",
+    playerIds: ["player:kbo:77532:batter", "player:kbo:69205:pitcher"]
   },
   {
     id: "trade-2026-05-06",
     label: "박계범 ↔ 류승민",
-    description: "2026년 5월 6일 · 박계범 두산 → 삼성 / 류승민 삼성 → 두산",
+    description: "박계범 두산 → 삼성 / 류승민 삼성 → 두산",
     sourceUrl: "https://www.yna.co.kr/view/AKR20260506167000007",
     playerIds: ["player:kbo:64468:batter", "player:kbo:53404:batter"]
   },
   {
-    id: "trade-2026-04-14",
-    label: "손아섭 ↔ 이교훈",
-    description: "2026년 4월 14일 · 손아섭 한화 → 두산 / 이교훈과 현금 1억 5천만 원 두산 → 한화",
-    sourceUrl: "https://www.yna.co.kr/view/AKR20260414075200007",
-    playerIds: ["player:kbo:77532:batter", "player:kbo:69205:pitcher"]
+    id: "trade-2026-07-23",
+    label: "하주석 ↔ 이형범",
+    description: "하주석 한화 → KIA / 이형범 KIA → 한화",
+    sourceUrl: "https://www.yna.co.kr/view/AKR20260723192800007",
+    playerIds: ["player:kbo:62700:batter", "player:kbo:62951:pitcher"]
+  },
+  {
+    id: "trade-2026-11-20",
+    label: "임지열 ↔ 정철원",
+    description: "임지열 키움 → 롯데 / 정철원 롯데 → 키움",
+    sourceUrl: "https://m.heroesbaseball.co.kr/story/heroesNews/view.do?num=22743",
+    playerIds: ["player:kbo:64340:batter", "player:kbo:68242:pitcher"]
   }
 ];
 
