@@ -60,7 +60,7 @@ export function comparisonName(player, selected) {
 }
 
 // One calendar tick per day. A carried value keeps its last actual observation date.
-export function comparisonTimeline(players) {
+export function comparisonTimeline(players, markerDate) {
   const dayMs = 86_400_000;
   const dated = players.filter(({ points }) => points.length).map((player) => {
     const releaseDate = /^\d{4}-\d{2}-\d{2}$/.test(player.releaseDate ?? "") ? player.releaseDate : null;
@@ -74,9 +74,13 @@ export function comparisonTimeline(players) {
   const baselineTimes = dated.filter(({ initialRating }) => Number.isFinite(initialRating))
     .map(({ points }) => Date.parse(points[0].date) - dayMs);
   const start = Math.min(Date.parse(starts[0]), ...baselineTimes);
-  const end = Date.parse(ends.at(-1));
+  const lastFormDate = ends.at(-1);
+  const end = Date.parse(lastFormDate);
+  const markerTime = Date.parse(markerDate);
+  const axisStart = Number.isFinite(markerTime) ? Math.min(start, markerTime) : start;
+  const axisEnd = Number.isFinite(markerTime) ? Math.max(end, markerTime) : end;
   const dates = [];
-  for (let time = start; time <= end; time += dayMs) {
+  for (let time = axisStart; time <= axisEnd; time += dayMs) {
     dates.push(new Date(time).toISOString().slice(0, 10));
   }
   const series = dated.map((player) => {
@@ -84,8 +88,9 @@ export function comparisonTimeline(players) {
     const baselineDate = Number.isFinite(player.initialRating)
       ? new Date(Date.parse(player.points[0].date) - dayMs).toISOString().slice(0, 10) : null;
     let last = null;
+    const lastDate = player.cutoff ?? lastFormDate;
     return { ...player, values: dates.map((date) => {
-      if (player.cutoff && date > player.cutoff) return { value: null, observed: null };
+      if (date > lastDate) return { value: null, observed: null };
       if (date === baselineDate) return { value: player.initialRating, observed: null };
       last = points.get(date) ?? last;
       return { value: last?.rating ?? null, observed: last?.date ?? null };

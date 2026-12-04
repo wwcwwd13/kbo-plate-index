@@ -67,7 +67,7 @@ function PlayerPicker({ players, selected, onToggle }) {
   </aside>;
 }
 
-function FormChart({ timeline, highlightedPlayerId }) {
+function FormChart({ timeline, tradeDate, highlightedPlayerId }) {
   const element = useRef(null);
   const chartRef = useRef(null);
   const highlightedRef = useRef(null);
@@ -92,7 +92,7 @@ function FormChart({ timeline, highlightedPlayerId }) {
       const ceiling = Math.ceil((Math.max(...ratings) + 1) / 2) * 2;
       chart.setOption({
         animation: false,
-        grid: { top: 18, right: 14, bottom: 34, left: 36 },
+        grid: { top: tradeDate ? 28 : 18, right: 14, bottom: 34, left: 36 },
         xAxis: { type: "category", data: dates, boundaryGap: dates.length === 1,
           axisLine: { lineStyle: { color: "#c8cdd0" } }, axisTick: { show: false },
           axisLabel: { color: "#5f666a", hideOverlap: true,
@@ -103,6 +103,19 @@ function FormChart({ timeline, highlightedPlayerId }) {
           formatter: (items) => formatComparisonTooltip(timeline, items[0]?.axisValue) },
         series: series.map((p, index) => ({ id: p.playerId, name: p.chartName, type: "line", step: "end",
           markArea: index === 0 ? { silent: true, z: 0, label: { show: false }, data: ratingBandAreas(floor, ceiling) } : undefined,
+          markLine: index === 0 && tradeDate ? {
+            silent: true,
+            symbol: "none",
+            lineStyle: { color: "#334155", type: "dashed", width: 1.5 },
+            label: {
+              position: "end",
+              align: dates.indexOf(tradeDate) >= dates.length / 2 ? "right" : "left",
+              color: "#334155",
+              fontSize: 11,
+              formatter: `트레이드 ${tradeDate.slice(5).replace("-", ".")}`
+            },
+            data: [{ xAxis: tradeDate }]
+          } : undefined,
           data: p.values.map((point) => point.value), showSymbol: true, showAllSymbol: true,
           symbolSize: (_, params) => p.values[params.dataIndex].observed === dates[params.dataIndex] ? 4 : 0,
           emphasis: { focus: "series", lineStyle: { width: 3 } },
@@ -122,9 +135,10 @@ function FormChart({ timeline, highlightedPlayerId }) {
       chartRef.current = null;
       chart?.dispose();
     };
-  }, [timeline]);
+  }, [timeline, tradeDate]);
   return <>{failed && <p className="compare-note" role="alert">그래프를 표시하지 못했습니다.</p>}
-    <div className="compare-canvas" ref={element} role="img" aria-label="선택한 선수들의 날짜별 폼 추이" /></>;
+    <div className="compare-canvas" ref={element} role="img"
+      aria-label={`선택한 선수들의 날짜별 폼 추이${tradeDate ? ` · 트레이드 ${tradeDate}` : ""}`} /></>;
 }
 
 export default function PlayerComparison({ teamKey }) {
@@ -211,9 +225,10 @@ export default function PlayerComparison({ teamKey }) {
     setGameHistories((current) => ({ ...current, [id]: undefined }));
     setAttempt((current) => current + 1);
   }
+  const tradeDate = preset?.tradeDate?.startsWith(`${season}-`) ? preset.tradeDate : undefined;
   const timeline = useMemo(() => comparisonTimeline(selected.filter(({ id }) => histories[id]?.points?.length)
     .map(({ id, slot, player, chartName }) => ({ ...player, slot, chartName, context: preset?.entryNotes?.get(id),
-      initialRating: histories[id].initialRating, points: histories[id].points }))), [selected, histories, preset]);
+      initialRating: histories[id].initialRating, points: histories[id].points })), tradeDate), [selected, histories, preset, tradeDate]);
   const waiting = selected.some(({ id, player }) => player && histories[id] === undefined);
   const hasEmpty = selected.some(({ id, player }) => player && histories[id]?.points?.length === 0);
 
@@ -241,9 +256,7 @@ export default function PlayerComparison({ teamKey }) {
         </div>}
         {preset && <p className="compare-preset-note" role="status">{preset.description}
           {preset.missingTeams?.length > 0 && ` · 선정 선수 없는 구단 ${preset.missingTeams.join(", ")}`}
-          {preset.sourceUrl && <> · <a href={preset.sourceUrl} target="_blank" rel="noreferrer">
-            {preset.category === "trade" ? "트레이드 출처" : "지명 명단 출처"}
-          </a></>}</p>}
+          {preset.sourceUrl && <> · <a href={preset.sourceUrl} target="_blank" rel="noreferrer">지명 명단 출처</a></>}</p>}
         {choice.presetId && !preset && <p className="compare-preset-note" role="status">이 시즌에서 선택할 수 없는 프리셋입니다.</p>}
         <div className="compare-layout">
         <PlayerPicker players={roster.players} selected={selected} onToggle={toggle} />
@@ -273,7 +286,7 @@ export default function PlayerComparison({ teamKey }) {
                 </li>;
               })}
             </ul>
-            {timeline.dates.length > 0 ? <FormChart timeline={timeline}
+            {timeline.dates.length > 0 ? <FormChart timeline={timeline} tradeDate={tradeDate}
               highlightedPlayerId={timeline.series.some((player) => player.playerId === hoveredPlayerId) ? hoveredPlayerId : null} />
               : waiting ? <p className="compare-placeholder" role="status">폼 기록을 불러오는 중입니다.</p>
               : hasEmpty ? <p className="compare-placeholder">{roster.preview ? "시즌 경기 전입니다. 지난 시즌에서 이어받은 시작 폼을 표시합니다." : "선택한 선수에게 이 시즌의 경기별 폼 기록이 없습니다."}</p> : null}

@@ -74,6 +74,10 @@ assert.deepEqual(series.map((p) => p.values.map((v) => v.value)), [[52, 52, 48, 
 assert.equal(series[0].values[1].observed, "2026-09-01");
 assert.equal(series[0].values[3].observed, "2026-09-03");
 assert.deepEqual(comparisonTimeline([preview]), { dates: [], series: [] });
+const offseasonTrade = comparisonTimeline([early, late], "2026-11-20");
+assert.equal(offseasonTrade.dates.at(-1), "2026-11-20");
+assert.deepEqual(offseasonTrade.series.map((p) => p.values[3].value), [48, 49]);
+assert.ok(offseasonTrade.series.every((p) => p.values.slice(4).every(({ value }) => value === null)));
 const releasedTimeline = comparisonTimeline([
   { ...early, chartName: "A", released: true, releaseDate: "2026-09-02", contractType: "아시아쿼터" }, late
 ]);
