@@ -16,10 +16,12 @@ const escapeTooltipText = (text) => text.replace(/[&<>]/g, (char) => ({ "&": "&a
 
 function formatComparisonTooltip(timeline, date) {
   const rows = comparisonTooltipRows(timeline, date);
-  if (!rows.length) return "";
-  return [escapeTooltipText(date), ...rows.map(({ label, slot, rating }) =>
-    `<div class="compare-tooltip-row"><span class="compare-legend-line" style="--series-color:${seriesColor(slot)};--series-line:${lineType(slot)}"></span><span>${escapeTooltipText(label)}</span><span class="compare-tooltip-score">${score(rating)}</span></div>`
+  if (!rows.length) return null;
+  const content = document.createElement("div");
+  content.innerHTML = [`<strong>${escapeTooltipText(date)}</strong>`, ...rows.map(({ label, slot, rating }) =>
+    `<div class="compare-tooltip-row" data-slot="${slot}"><span class="compare-legend-line" style="--series-color:${seriesColor(slot)};--series-line:${lineType(slot)}"></span><span>${escapeTooltipText(label)}</span><span class="compare-tooltip-score">${score(rating)}</span></div>`
   )].join("");
+  return content;
 }
 
 function highlightComparisonSeries(chart, playerId) {
@@ -80,6 +82,19 @@ function FormChart({ timeline, tradeDate, highlightedPlayerId }) {
     let cancelled = false;
     let chart;
     let observer;
+    let tooltipContent;
+    let hoveredSlot;
+    // ECharts reuses the tooltip DOM as the pointer moves within the same date.
+    const updateTooltipFocus = () => {
+      const focusedRow = tooltipContent?.querySelector(`[data-slot="${hoveredSlot}"]`);
+      for (const row of tooltipContent?.querySelectorAll(".compare-tooltip-row") ?? []) {
+        row.classList.toggle("is-dimmed", Boolean(focusedRow && row !== focusedRow));
+      }
+    };
+    const resetTooltipFocus = () => {
+      hoveredSlot = undefined;
+      updateTooltipFocus();
+    };
     const resize = () => chart?.resize();
     setFailed(false);
     import("./echarts").then(({ default: echarts }) => {
@@ -100,8 +115,12 @@ function FormChart({ timeline, tradeDate, highlightedPlayerId }) {
         yAxis: { type: "value", min: floor, max: ceiling, splitNumber: 5,
           axisLabel: { color: "#5f666a" }, splitLine: { lineStyle: { color: "#e7e9e9" } } },
         tooltip: { trigger: "axis", renderMode: "html", confine: true, padding: [6, 8], textStyle: { fontSize: 12 }, axisPointer: { type: "line", snap: true },
-          formatter: (items) => formatComparisonTooltip(timeline, items[0]?.axisValue) },
-        series: series.map((p, index) => ({ id: p.playerId, name: p.chartName, type: "line", step: "end",
+          formatter: (items) => {
+            tooltipContent = formatComparisonTooltip(timeline, items[0]?.axisValue);
+            updateTooltipFocus();
+            return tooltipContent ?? "";
+          } },
+        series: series.map((p, index) => ({ id: p.playerId, name: p.chartName, type: "line", step: "end", triggerEvent: "line",
           markArea: index === 0 ? { silent: true, z: 0, label: { show: false }, data: ratingBandAreas(floor, ceiling) } : undefined,
           markLine: index === 0 && tradeDate ? {
             silent: true,
@@ -122,6 +141,12 @@ function FormChart({ timeline, tradeDate, highlightedPlayerId }) {
           blur: { itemStyle: { opacity: 0.2 }, lineStyle: { opacity: 0.2 } },
           itemStyle: { color: seriesColor(p.slot) }, lineStyle: { width: 2, type: lineType(p.slot), color: seriesColor(p.slot) } }))
       });
+      chart.on("mouseover", "series.line", ({ seriesIndex }) => {
+        hoveredSlot = series[seriesIndex]?.slot;
+        updateTooltipFocus();
+      });
+      chart.on("mouseout", "series.line", resetTooltipFocus);
+      chart.on("globalout", resetTooltipFocus);
       if (highlightedRef.current) highlightComparisonSeries(chart, highlightedRef.current);
       if (typeof ResizeObserver !== "undefined") {
         observer = new ResizeObserver(resize);
