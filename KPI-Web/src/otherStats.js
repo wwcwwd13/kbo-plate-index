@@ -15,6 +15,28 @@ export function ratingOrder(a, b) {
     || String(a.name).localeCompare(String(b.name), "ko");
 }
 
+export const SALARY_VALUE_BASE = 50;
+const SALARY_VALUE_UNITS = { KRW: 100_000_000, USD: 100_000, JPY: 10_000_000 };
+
+export function buildSalaryValueRankings(players, salaries) {
+  const ranked = { KRW: [], USD: [], JPY: [] };
+  let eligible = 0;
+  for (const player of players) {
+    const rating = Number(player.rating);
+    if (!Number.isFinite(rating) || rating < SALARY_VALUE_BASE) continue;
+    eligible += 1;
+    const salary = salaries[player.playerId];
+    if (!salary || !Object.hasOwn(ranked, salary.currency)
+      || !Number.isFinite(salary.amount) || salary.amount <= 0) continue;
+    const value = (rating - SALARY_VALUE_BASE) * SALARY_VALUE_UNITS[salary.currency] / salary.amount;
+    ranked[salary.currency].push({ ...player, salary: salary.amount, value });
+  }
+  for (const rows of Object.values(ranked)) {
+    rows.sort((a, b) => b.value - a.value || ratingOrder(a, b) || a.playerId.localeCompare(b.playerId));
+  }
+  return { ranked, eligible };
+}
+
 export function rankTeamsByMetric(teams, key) {
   return new Map([...teams]
     .filter((team) => team[key] != null && Number.isFinite(Number(team[key])))
@@ -55,7 +77,7 @@ function archiveTeamStrength(sections, rankByTeam) {
   });
 }
 
-export function buildOtherStats(data, standings, latestDiff, { archived = false, archiveRatings = null } = {}) {
+export function buildOtherStats(data, standings, latestDiff, { archived = false, archiveRatings = null, salaries = null } = {}) {
   const sections = Array.isArray(data?.sections) ? data.sections : [];
   const releaseDates = new Map();
   for (const section of archiveRatings?.sections ?? []) {
@@ -115,6 +137,7 @@ export function buildOtherStats(data, standings, latestDiff, { archived = false,
   }).sort(ratingOrder);
   return {
     teams,
+    salaryValue: salaries ? buildSalaryValueRankings(all, salaries) : null,
     batters: byRole("batter").slice(0, 50),
     pitchers: byRole("pitcher").slice(0, 50),
     foreignPitchers: international.filter((player) => player.contractType === "자유선발" && player.role === "pitcher"),

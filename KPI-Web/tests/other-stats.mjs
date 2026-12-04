@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { buildOtherStats, rankTeamsByMetric } from "../src/otherStats.js";
+import { buildOtherStats, buildSalaryValueRankings, rankTeamsByMetric } from "../src/otherStats.js";
 
 const ratings = { meta: { asOf: "2026-09-25", modelVersion: "test-model" }, sections: [{ league: "1군", teams: [{
   team: "kt",
@@ -26,4 +26,27 @@ assert.equal(result.batters.find((player) => player.playerId === "b1").latestDat
 assert.equal(result.batters.find((player) => player.playerId === "b2").latestDateDelta, null);
 assert.equal(buildOtherStats(ratings, null, { ...latestDiff, meta: { date: "2026-09-24", modelVersion: "test-model" } }).pitchers[0].latestDateDelta, null);
 assert.equal(rankTeamsByMetric([{ team: "KT", teamStrength: 66 }, { team: "LG", teamStrength: 70 }], "teamStrength").get("LG"), 1);
+
+const salaryValue = buildSalaryValueRankings([
+  { playerId: "equal", rating: 50 }, { playerId: "below", rating: 49.99 },
+  { playerId: "low-cost", rating: 57 }, { playerId: "high-cost", rating: 70 },
+  { playerId: "dollar", rating: 75 }, { playerId: "yen", rating: 53 }, { playerId: "unverified", rating: 90 },
+  { playerId: "invalid-salary", rating: 65 }, { playerId: "unrated", rating: null }
+], {
+  equal: { amount: 30_000_000, currency: "KRW" },
+  below: { amount: 30_000_000, currency: "KRW" },
+  "low-cost": { amount: 50_000_000, currency: "KRW" },
+  "high-cost": { amount: 1_000_000_000, currency: "KRW" },
+  dollar: { amount: 200_000, currency: "USD" },
+  yen: { amount: 20_000_000, currency: "JPY" },
+  "invalid-salary": { amount: 0, currency: "KRW" },
+  unrated: { amount: 30_000_000, currency: "KRW" }
+});
+assert.equal(salaryValue.eligible, 7);
+assert.deepEqual(salaryValue.ranked.KRW.map(({ playerId, value }) => [playerId, value]), [
+  ["low-cost", 14], ["high-cost", 2], ["equal", 0]
+]);
+assert.deepEqual(salaryValue.ranked.USD.map(({ playerId, value }) => [playerId, value]), [["dollar", 12.5]]);
+assert.deepEqual(salaryValue.ranked.JPY.map(({ playerId, value }) => [playerId, value]), [["yen", 1.5]]);
+assert.equal(result.salaryValue, null);
 console.log("Other stats transformation passed");
