@@ -223,11 +223,17 @@ export default function PlayerComparison({ teamKey }) {
       : !roster ? <p className="sheet-card compare-note" role="status">선수 명단을 불러오는 중입니다.</p>
       : !roster.players.length ? <p className="sheet-card compare-note">이 시즌에 비교할 수 있는 선수가 없습니다.</p>
       : <>
-        <div className="compare-presets" role="group" aria-label="비교 프리셋">
-          <strong>프리셋</strong>
-          {presets.map((item) => <button key={item.id} type="button" aria-pressed={item.id === choice.presetId}
-            onClick={() => choose({ presetId: item.id, players: [], team: usesComparisonTeam(item.id) ? rotationTeam : undefined })}>{item.label}</button>)}
-        </div>
+        {[["프리셋", undefined], ["트레이드", "trade"]].map(([label, category]) => (
+          <div key={label} className="compare-presets" role="group" aria-label={`비교 ${label}`}>
+            <strong>{label}</strong>
+            {presets.filter((item) => item.category === category).map((item) => (
+              <button key={item.id} type="button" aria-pressed={item.id === choice.presetId}
+                onClick={() => choose({ presetId: item.id, players: [], team: usesComparisonTeam(item.id) ? rotationTeam : undefined })}>
+                {item.label}
+              </button>
+            ))}
+          </div>
+        ))}
         {usesComparisonTeam(preset?.id) && <div className="compare-rotation-teams" role="group" aria-label="비교할 구단">
           <strong>구단</strong>
           {KBO_TEAMS.map((team) => <button key={team} type="button" aria-pressed={team === rotationTeam}
@@ -235,7 +241,9 @@ export default function PlayerComparison({ teamKey }) {
         </div>}
         {preset && <p className="compare-preset-note" role="status">{preset.description}
           {preset.missingTeams?.length > 0 && ` · 선정 선수 없는 구단 ${preset.missingTeams.join(", ")}`}
-          {preset.sourceUrl && <> · <a href={preset.sourceUrl} target="_blank" rel="noreferrer">지명 명단 출처</a></>}</p>}
+          {preset.sourceUrl && <> · <a href={preset.sourceUrl} target="_blank" rel="noreferrer">
+            {preset.category === "trade" ? "트레이드 출처" : "지명 명단 출처"}
+          </a></>}</p>}
         {choice.presetId && !preset && <p className="compare-preset-note" role="status">이 시즌에서 선택할 수 없는 프리셋입니다.</p>}
         <div className="compare-layout">
         <PlayerPicker players={roster.players} selected={selected} onToggle={toggle} />
