@@ -92,13 +92,20 @@
 .compare-placeholder { display: grid; min-height: 220px; align-content: center; padding: 20px; color: #58626a; font-size: 14px; text-align: center; line-height: 1.6; }
 
 @media (max-width: 680px) {
+  .compare-title { margin: 2px 0 10px; }
+  .compare-presets, .compare-rotation-teams { gap: 5px; margin-bottom: 9px; }
+  .compare-presets button { padding-inline: 7px; min-height: 32px; }
   .compare-layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .compare-picker-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 10px 12px; }
   .compare-picker-controls h3 { width: 100%; margin: 0 0 2px; }
   .compare-search { flex: 2 1 150px; }
-  .compare-filters { flex: 1 1 151px; }
-  .compare-results { max-height: 150px; }
-  .compare-results button { padding: 6px 12px; }
+  .compare-filters { flex: 1 1 176px; }
+  .compare-filters select { padding-inline: 4px; font-size: 12px; }
+  .compare-results { max-height: 156px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .compare-results li:nth-child(even) { border-left: 1px solid #d7dade; }
+  .compare-results li:nth-child(2) { border-top: 0; }
+  .compare-results li:has(.compare-more), .compare-results .compare-result-note { grid-column: 1 / -1; }
+  .compare-results button { height: 100%; min-height: 38px; gap: 4px; padding: 6px 8px; overflow-wrap: anywhere; }
   .compare-results button > span:first-child { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
   .compare-panel-heading { padding: 11px 12px; }
   .compare-legend { gap: 2px 10px; padding: 6px 12px 0; }

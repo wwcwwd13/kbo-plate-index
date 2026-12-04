@@ -1109,6 +1109,7 @@ function DiffPage() {
   }, [selectedDate, loadDay]);
 
   const sections = data?.sections ?? [];
+  const hasDailyTable = !error && sections.length > 0;
   const dailyPlayers = useMemo(() => (data?.sections ?? []).flatMap((section) => (section.teams ?? []).flatMap((team) =>
     [["batter", team.batters], ["pitcher", team.pitchers]].flatMap(([role, players]) => (players ?? []).map((player) => ({
       ...player, role, team: team.team, league: section.league, delta: toNumber(player.ratingDelta)
@@ -1137,13 +1138,13 @@ function DiffPage() {
               </select>
             </label>
           </div>
-          <div className="rating-sections" aria-busy={!data && !error && (!datesLoaded || dates.length > 0)}>
+          <div className={hasDailyTable ? "rating-sections diff-full-table" : "rating-sections"} aria-busy={!data && !error && (!datesLoaded || dates.length > 0)}>
             {error ? <LoadError>변동표 API와 데이터베이스 연결을 확인해 주세요.</LoadError>
               : datesLoaded && !dates.length ? <EmptyDataState title="이 시즌의 경기 기록이 없습니다." />
               : data ? sections.length ? <CombinedDiffRatingTable sections={sections} /> : <EmptyDataState title="해당 날짜 출전 기록이 없습니다." />
               : <LoadingState>경기일별 KPI 변동을 불러오는 중입니다.</LoadingState>}
           </div>
-          {!error && sections.length > 0 ? (
+          {hasDailyTable ? (
             <div className="legend team-rating-legend diff-legend" aria-label="변동표 안내">
               <span className="legend-item"><i className="legend-swatch band-high" />80 이상</span>
               <span className="legend-item"><i className="legend-swatch band-good" />65–79.9</span>
@@ -1155,7 +1156,7 @@ function DiffPage() {
             </div>
           ) : null}
         </section>
-        {!error && data && sections.length > 0 ? <DiffMovementRankings players={dailyPlayers} /> : null}
+        {hasDailyTable ? <DiffMovementRankings players={dailyPlayers} /> : null}
         <MonthlyDiffRankings />
       </main>
       <SiteFooter status={meta?.date ? `${meta.date} 기준` : datesLoaded && !dates.length ? undefined : "기준일 확인 중"} />
@@ -1626,7 +1627,7 @@ function rankTone(rank) {
 }
 
 function formatStrengthWithRank(value, rank) {
-  return rank == null ? formatRating(value) : `${formatRating(value)} (${rank}위)`;
+  return rank == null ? formatRating(value) : <>{formatRating(value)} <span className="strength-rank">({rank}위)</span></>;
 }
 
 function OtherPlayerLink({ player }) {
@@ -2671,13 +2672,12 @@ function RatingChart({ ratings, player }) {
 
     return {
       animation: false,
-      grid: {
-        left: 38,
-        right: 16,
-        top: 14,
-        bottom: 42,
-        containLabel: true
-      },
+      // containLabel already reserves the space needed by the current axis labels.
+      grid: { top: 14, bottom: 42, containLabel: true },
+      media: [
+        { query: { maxWidth: 680 }, option: { grid: { left: 4, right: 12, bottom: 32 } } },
+        { option: { grid: { left: 38, right: 16, bottom: 42 } } }
+      ],
       tooltip: {
         trigger: "axis",
         axisPointer: {

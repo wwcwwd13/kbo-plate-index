@@ -113,5 +113,5 @@
   .monthly-filters { padding-inline: 10px; }
   .monthly-ranking { padding-inline: 10px; }
   .monthly-ranking :is(th, td) { padding-inline: 2px; }
-  .monthly-role { display: block; margin: 2px 0 0; }
+  .monthly-role { white-space: nowrap; }
 }
