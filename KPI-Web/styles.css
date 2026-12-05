@@ -511,7 +511,8 @@ h2 {
 .other-more-row button:hover, .other-more-row button:focus-visible { background: #f4e8d7; }
 
 .salary-value-description a { color: var(--brown-dark); }
-.salary-value-filters { display: flex; gap: 6px; padding: 0 18px 12px; }
+.salary-value-filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 18px 12px; }
+.salary-value-legend { display: flex; gap: 12px; padding: 0 18px 10px; font-size: 11px; }
 .salary-value-filters button {
   padding: 5px 12px;
   border: 1px solid #cbb7a0;
@@ -527,6 +528,8 @@ h2 {
 .salary-value-table tr > :first-child { text-align: center; }
 .salary-value-table tr > :nth-child(2) { text-align: left; }
 .salary-value-table small { display: block; color: var(--muted); font-size: 10px; font-weight: 400; }
+.salary-value-table small a { color: inherit; font-weight: inherit; }
+.salary-value-table td small { white-space: normal; }
 .salary-value-table td:last-child { font-weight: 700; }
 @media (max-width: 480px) {
   .salary-value-table th, .salary-value-table td { padding-inline: 7px; }
@@ -990,8 +993,10 @@ h2 {
 }
 
 .name-cell.is-foreign-player .player-link,
+.other-table.salary-value-table .is-foreign-player .international-player-name .player-link,
 .legend-name-sample.is-foreign-player { color: #b33d3d; }
 .name-cell.is-asia-quota .player-link,
+.other-table.salary-value-table .is-asia-quota .international-player-name .player-link,
 .legend-name-sample.is-asia-quota { color: #236bb5; }
 .pitcher-role-mark { flex: 0 0 auto; padding: 1px 3px; border: 1px solid #d9cdbd; border-radius: 3px; color: #6b5136; background: #fffaf0; font-size: 9px; font-weight: 700; line-height: 1.2; cursor: help; }
 .pitcher-role-mark:focus-visible { outline: 2px solid #987143; outline-offset: 1px; }

@@ -31,7 +31,8 @@ const salaryValue = buildSalaryValueRankings([
   { playerId: "equal", rating: 50 }, { playerId: "below", rating: 49.99 },
   { playerId: "low-cost", rating: 57 }, { playerId: "high-cost", rating: 70 },
   { playerId: "dollar", rating: 75 }, { playerId: "yen", rating: 53 }, { playerId: "unverified", rating: 90 },
-  { playerId: "invalid-salary", rating: 65 }, { playerId: "unrated", rating: null }
+  { playerId: "invalid-salary", rating: 65 }, { playerId: "unrated", rating: null },
+  { playerId: "missing-exchange-rate", rating: 65 }
 ], {
   equal: { amount: 30_000_000, currency: "KRW" },
   below: { amount: 30_000_000, currency: "KRW" },
@@ -40,13 +41,16 @@ const salaryValue = buildSalaryValueRankings([
   dollar: { amount: 200_000, currency: "USD" },
   yen: { amount: 20_000_000, currency: "JPY" },
   "invalid-salary": { amount: 0, currency: "KRW" },
-  unrated: { amount: 30_000_000, currency: "KRW" }
+  unrated: { amount: 30_000_000, currency: "KRW" },
+  "missing-exchange-rate": { amount: 50_000, currency: "USD" }
+}, {
+  dollar: { krwPerUnit: 1250 },
+  yen: { krwPerUnit: 10 }
 });
-assert.equal(salaryValue.eligible, 7);
-assert.deepEqual(salaryValue.ranked.KRW.map(({ playerId, value }) => [playerId, value]), [
-  ["low-cost", 14], ["high-cost", 2], ["equal", 0]
+assert.equal(salaryValue.eligible, 8);
+assert.deepEqual(salaryValue.ranked.map(({ playerId, salaryKrw, value }) => [playerId, salaryKrw, value]), [
+  ["low-cost", 50_000_000, 14], ["dollar", 250_000_000, 10],
+  ["high-cost", 1_000_000_000, 2], ["yen", 200_000_000, 1.5], ["equal", 30_000_000, 0]
 ]);
-assert.deepEqual(salaryValue.ranked.USD.map(({ playerId, value }) => [playerId, value]), [["dollar", 12.5]]);
-assert.deepEqual(salaryValue.ranked.JPY.map(({ playerId, value }) => [playerId, value]), [["yen", 1.5]]);
 assert.equal(result.salaryValue, null);
 console.log("Other stats transformation passed");

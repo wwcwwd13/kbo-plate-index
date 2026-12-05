@@ -7,6 +7,7 @@ import { selectedSeason, seasonHref, seasonSwitchUrl } from "./season";
 import modelEffects from "./content/model-effects.json";
 import { buildLineupPools, buildOtherStats, lineupWeightedRating, moveLineupBatter, rankTeamsByMetric, ratingOrder, SALARY_VALUE_BASE } from "./otherStats";
 import salaries2026 from "./content/player-salaries-2026.json";
+import salaryExchangeRates2026 from "./content/salary-exchange-rates-2026.json";
 import { ratingAxisScale, ratingBandAreas, visibleLineRatings } from "./ratingChartAxis";
 import { initialRatingLines } from "./initialRating";
 import PlayerComparison from "./PlayerComparison";
@@ -1820,54 +1821,69 @@ function InternationalPlayersTable({ title, players, showRole = false }) {
 
 const salaryNumber = new Intl.NumberFormat("ko-KR");
 const salaryValueNumber = new Intl.NumberFormat("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const salaryCurrencyLabels = { KRW: "원화", USD: "달러", JPY: "엔화" };
-const salaryUnitLabels = { KRW: "1억원", USD: "10만 달러", JPY: "1,000만 엔" };
+const salaryRateNumber = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 4 });
 
-function formatSalary(amount, currency) {
-  if (currency === "KRW") return `${salaryNumber.format(amount / 10_000)}만원`;
-  if (currency === "JPY") return `${salaryNumber.format(amount)}엔`;
-  return `$${salaryNumber.format(amount)}`;
+function ForeignSalaryDetails({ salary, exchange }) {
+  const original = salary.currency === "JPY" ? `${salaryNumber.format(salary.amount)}엔` : `$${salaryNumber.format(salary.amount)}`;
+  const basis = exchange.dateBasis === "signed" ? "계약일" : "발표일";
+  const unit = salary.currency === "JPY" ? "1엔" : "1달러";
+  return <small>
+    <a href={exchange.source}
+      aria-label={`${original} · ${basis} ${exchange.contractDate} · ${exchange.rateDate} 고시 ${unit}당 ${salaryRateNumber.format(exchange.krwPerUnit)}원 · 계약 출처`}>
+      {original} · {exchange.contractDate} {basis}
+    </a>
+  </small>;
 }
 
 function SalaryValueRanking({ ranking }) {
-  const [currency, setCurrency] = useState("KRW");
+  const [team, setTeam] = useState("");
   const [expanded, setExpanded] = useState(false);
-  const players = ranking?.ranked[currency] ?? [];
-  const confirmed = Object.values(ranking?.ranked ?? {}).reduce((count, rows) => count + rows.length, 0);
+  const ranked = ranking?.ranked ?? [];
+  const teams = [...new Set(ranked.map((player) => ratingTeamKey(player.team)).filter(Boolean))]
+    .sort((a, b) => teamOrderIndex(a) - teamOrderIndex(b) || a.localeCompare(b, "ko"));
+  const players = team ? ranked.filter((player) => ratingTeamKey(player.team) === team) : ranked;
 
   return <section className="sheet-card other-card" aria-labelledby="salary-value-title">
     <div className="sheet-card-header"><h2 id="salary-value-title">연봉 대비 폼 순위</h2></div>
     {!ranking ? <p className="lineup-description">이 시즌의 연봉 자료는 아직 없습니다.</p> : <>
       <p className="lineup-description salary-value-description">
         폼 {SALARY_VALUE_BASE}을 대체선수 기준으로 두고, 초과분을 연봉으로 나눴습니다.
-        연봉은 KBO 선수 프로필의 등록 금액이며, 계약금·옵션은 제외합니다.
-        {ranking.eligible > 0 && <> 폼 {SALARY_VALUE_BASE} 이상 {ranking.eligible}명 중 연봉 확인 {confirmed}명.</>}
-        {" "}<a href="https://www.koreabaseball.com/Player/Search.aspx">KBO 선수 조회</a>
+        외화 연봉은 계약일 환율로 원화 환산했습니다. 계약일이 공개되지 않으면 발표일, 고시가 없으면 직전 고시일을 적용했습니다.
+        연봉은 KBO 등록 금액이며 단기 계약도 같은 기준으로 집계합니다.
+        {ranking.eligible > 0 && <> 폼 {SALARY_VALUE_BASE} 이상 {ranking.eligible}명 중 {ranked.length}명 집계.</>}
+        {" "}<a href="https://www.koreabaseball.com/Player/Search.aspx">연봉 출처</a>
+        {" · "}<a href="https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html">환율 출처</a>
       </p>
-      <div className="salary-value-filters" role="group" aria-label="연봉 통화">
-        {Object.entries(salaryCurrencyLabels).filter(([key]) => key === "KRW" || ranking.ranked[key].length).map(([key, label]) =>
-          <button key={key} type="button" aria-pressed={currency === key} onClick={() => {
-            setCurrency(key);
+      <div className="salary-value-filters" role="group" aria-label="연봉 순위 팀 필터">
+        {["", ...teams].map((club) =>
+          <button key={club} type="button" aria-pressed={team === club} onClick={() => {
+            setTeam(club);
             setExpanded(false);
-          }}>{label}</button>
+          }}>{club || "전체"}</button>
         )}
       </div>
-      {currency !== "KRW" && <p className="lineup-description">시즌 중 단기 계약도 등록 금액 그대로 비교합니다.</p>}
+      <div className="salary-value-legend">
+        <span className="legend-name-sample is-foreign-player">외국인 선수</span>
+        <span className="legend-name-sample is-asia-quota">아시아쿼터</span>
+      </div>
       {players.length ? <>
         <div className="other-table-scroll">
-          <table className="other-table salary-value-table" aria-label={`연봉 대비 폼 순위 · ${salaryCurrencyLabels[currency]}`}>
+          <table className="other-table salary-value-table" aria-label={`연봉 대비 폼 순위 · ${team || "전체"}`}>
             <thead><tr>
               <th scope="col">순위</th><th scope="col">선수</th><th scope="col">폼</th><th scope="col">연봉</th>
-              <th scope="col" aria-sort="descending">가성비 <small>{salaryUnitLabels[currency]}당</small></th>
+              <th scope="col" aria-sort="descending">가성비 <small>1억원당</small></th>
             </tr></thead>
             <tbody>{players.slice(0, expanded ? players.length : 10).map((player, index) => <tr key={player.playerId}>
               <td>{index + 1}</td>
-              <th scope="row">
+              <th scope="row" className={player.contractType === "아시아쿼터" ? "is-asia-quota"
+                : player.isDomesticPlayer !== true && ["자유선발", "부상 대체"].includes(player.contractType) ? "is-foreign-player" : undefined}>
                 <InternationalPlayerName player={player} />
                 <small>{ratingTeamKey(player.team)} · {player.role === "pitcher" ? "투수" : "타자"}</small>
               </th>
               <td className={ratingBand(player.rating)}>{formatRating(player.rating)}</td>
-              <td>{formatSalary(player.salary, currency)}</td>
+              <td>{player.exchange && "약 "}{salaryNumber.format(Math.round(player.salaryKrw / 10_000))}만원
+                {player.exchange && <ForeignSalaryDetails salary={player.salary} exchange={player.exchange} />}
+              </td>
               <td>{salaryValueNumber.format(player.value)}</td>
             </tr>)}</tbody>
           </table>
@@ -1903,7 +1919,8 @@ function OtherPage() {
 
   const archived = selectedSeason() === "2026";
   const stats = useMemo(() => payload ? buildOtherStats(payload.ratings, payload.standings, payload.latestDiff, {
-    archived, archiveRatings: payload.archiveRatings, salaries: archived ? salaries2026 : null
+    archived, archiveRatings: payload.archiveRatings, salaries: archived ? salaries2026 : null,
+    exchangeRates: archived ? salaryExchangeRates2026 : undefined
   }) : null, [payload, archived]);
   const lineupPools = useMemo(() => payload && !archived ? buildLineupPools(payload.ratings) : [], [payload, archived]);
   const strengthRanks = useMemo(() => stats ? Object.fromEntries(

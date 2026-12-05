@@ -16,24 +16,25 @@ export function ratingOrder(a, b) {
 }
 
 export const SALARY_VALUE_BASE = 50;
-const SALARY_VALUE_UNITS = { KRW: 100_000_000, USD: 100_000, JPY: 10_000_000 };
+const ONE_HUNDRED_MILLION_WON = 100_000_000;
 
-export function buildSalaryValueRankings(players, salaries) {
-  const ranked = { KRW: [], USD: [], JPY: [] };
+export function buildSalaryValueRankings(players, salaries, exchangeRates = {}) {
+  const ranked = [];
   let eligible = 0;
   for (const player of players) {
     const rating = Number(player.rating);
     if (!Number.isFinite(rating) || rating < SALARY_VALUE_BASE) continue;
     eligible += 1;
     const salary = salaries[player.playerId];
-    if (!salary || !Object.hasOwn(ranked, salary.currency)
-      || !Number.isFinite(salary.amount) || salary.amount <= 0) continue;
-    const value = (rating - SALARY_VALUE_BASE) * SALARY_VALUE_UNITS[salary.currency] / salary.amount;
-    ranked[salary.currency].push({ ...player, salary: salary.amount, value });
+    if (!salary || !Number.isFinite(salary.amount) || salary.amount <= 0) continue;
+    const exchange = salary.currency === "KRW" ? null : exchangeRates[player.playerId];
+    const rate = salary.currency === "KRW" ? 1 : exchange?.krwPerUnit;
+    if (!Number.isFinite(rate) || rate <= 0) continue;
+    const salaryKrw = salary.amount * rate;
+    const value = (rating - SALARY_VALUE_BASE) * ONE_HUNDRED_MILLION_WON / salaryKrw;
+    ranked.push({ ...player, salary, salaryKrw, exchange, value });
   }
-  for (const rows of Object.values(ranked)) {
-    rows.sort((a, b) => b.value - a.value || ratingOrder(a, b) || a.playerId.localeCompare(b.playerId));
-  }
+  ranked.sort((a, b) => b.value - a.value || ratingOrder(a, b) || a.playerId.localeCompare(b.playerId));
   return { ranked, eligible };
 }
 
@@ -77,7 +78,7 @@ function archiveTeamStrength(sections, rankByTeam) {
   });
 }
 
-export function buildOtherStats(data, standings, latestDiff, { archived = false, archiveRatings = null, salaries = null } = {}) {
+export function buildOtherStats(data, standings, latestDiff, { archived = false, archiveRatings = null, salaries = null, exchangeRates } = {}) {
   const sections = Array.isArray(data?.sections) ? data.sections : [];
   const releaseDates = new Map();
   for (const section of archiveRatings?.sections ?? []) {
@@ -137,7 +138,7 @@ export function buildOtherStats(data, standings, latestDiff, { archived = false,
   }).sort(ratingOrder);
   return {
     teams,
-    salaryValue: salaries ? buildSalaryValueRankings(all, salaries) : null,
+    salaryValue: salaries ? buildSalaryValueRankings(all, salaries, exchangeRates) : null,
     batters: byRole("batter").slice(0, 50),
     pitchers: byRole("pitcher").slice(0, 50),
     foreignPitchers: international.filter((player) => player.contractType === "자유선발" && player.role === "pitcher"),
