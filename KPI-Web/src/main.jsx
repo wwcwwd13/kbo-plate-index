@@ -1820,6 +1820,16 @@ function InternationalPlayersTable({ title, players, showRole = false }) {
 const salaryNumber = new Intl.NumberFormat("ko-KR");
 const salaryValueNumber = new Intl.NumberFormat("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const SALARY_PREVIEW_COUNT = 10;
+const SALARY_CONTRACT_FILTERS = [
+  ["is-foreign-player", "외국인 선수"],
+  ["is-asia-quota", "아시아쿼터"]
+];
+
+function salaryContractClass(player) {
+  if (player.contractType === "아시아쿼터") return "is-asia-quota";
+  if (player.isDomesticPlayer !== true && ["자유선발", "부상 대체"].includes(player.contractType)) return "is-foreign-player";
+  return undefined;
+}
 
 function SalaryRankingTable({ title, players, expanded, bySalary }) {
   return <div className="other-table-scroll">
@@ -1833,8 +1843,7 @@ function SalaryRankingTable({ title, players, expanded, bySalary }) {
       <tbody>
         {players.slice(0, expanded ? players.length : SALARY_PREVIEW_COUNT).map((player, index) => <tr key={player.playerId}>
           <td>{index + 1}</td>
-          <th scope="row" className={player.contractType === "아시아쿼터" ? "is-asia-quota"
-            : player.isDomesticPlayer !== true && ["자유선발", "부상 대체"].includes(player.contractType) ? "is-foreign-player" : undefined}>
+          <th scope="row" className={salaryContractClass(player)}>
             <span className="salary-player-label">
               <InternationalPlayerName player={player} />
               <small>{ratingTeamKey(player.team)}</small>
@@ -1851,12 +1860,16 @@ function SalaryRankingTable({ title, players, expanded, bySalary }) {
 }
 
 function SalaryRanking({ id, title, ranking, bySalary = false }) {
-  const [team, setTeam] = useState("");
+  const [filter, setFilter] = useState("");
   const [expanded, setExpanded] = useState(false);
   const ranked = ranking?.ranked ?? [];
   const teams = [...new Set(ranked.map((player) => ratingTeamKey(player.team)).filter(Boolean))]
     .sort((a, b) => teamOrderIndex(a) - teamOrderIndex(b) || a.localeCompare(b, "ko"));
-  const players = team ? ranked.filter((player) => ratingTeamKey(player.team) === team) : ranked;
+  const filters = [["", "전체"], ...SALARY_CONTRACT_FILTERS, ...teams.map((team) => [team, team])];
+  const contractFilter = SALARY_CONTRACT_FILTERS.some(([key]) => key === filter);
+  const players = filter ? ranked.filter((player) => (
+    contractFilter ? salaryContractClass(player) === filter : ratingTeamKey(player.team) === filter
+  )) : ranked;
   const batters = players.filter((player) => player.role === "batter");
   const pitchers = players.filter((player) => player.role === "pitcher");
 
@@ -1870,12 +1883,12 @@ function SalaryRanking({ id, title, ranking, bySalary = false }) {
           <span className="legend-name-sample is-asia-quota">아시아쿼터</span>
         </div>
       </div>
-      <div className="salary-value-filters" role="group" aria-label={`${title} 팀 필터`}>
-        {["", ...teams].map((club) =>
-          <button key={club} type="button" aria-pressed={team === club} onClick={() => {
-            setTeam(club);
+      <div className="salary-value-filters" role="group" aria-label={`${title} 필터`}>
+        {filters.map(([key, label]) =>
+          <button key={key} type="button" aria-pressed={filter === key} onClick={() => {
+            setFilter(key);
             setExpanded(false);
-          }}>{club || "전체"}</button>
+          }}>{label}</button>
         )}
       </div>
       <div className="salary-value-grid">
