@@ -1859,15 +1859,10 @@ function SalaryValueRanking({ ranking }) {
   const pitchers = players.filter((player) => player.role === "pitcher");
 
   return <section className="sheet-card other-card" aria-labelledby="salary-value-title">
-    <div className="sheet-card-header"><h2 id="salary-value-title">연봉 대비 폼 순위</h2></div>
+    <div className="sheet-card-header"><h2 id="salary-value-title">폼 가성비</h2></div>
     {!ranking ? <p className="lineup-description">이 시즌의 연봉 자료는 아직 없습니다.</p> : <>
-      <p className="lineup-description salary-value-description">
-        가성비는 연봉 1억원당 폼 {SALARY_VALUE_BASE} 초과분입니다. 외화 연봉은 계약 당시 환율로 환산했습니다.
-        {ranking.eligible > 0 && <> 폼 {SALARY_VALUE_BASE} 이상 {ranking.eligible}명 중 {ranked.length}명 집계.</>}
-        {" "}<a href="https://www.koreabaseball.com/Player/Search.aspx">연봉 출처</a>
-        {" · "}<a href="https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html">환율 출처</a>
-      </p>
-      <div className="salary-value-filters" role="group" aria-label="연봉 순위 팀 필터">
+      <p className="lineup-description">폼 {SALARY_VALUE_BASE}을 대체선수 기준으로 잡았습니다.</p>
+      <div className="salary-value-filters" role="group" aria-label="폼 가성비 팀 필터">
         {["", ...teams].map((club) =>
           <button key={club} type="button" aria-pressed={team === club} onClick={() => {
             setTeam(club);

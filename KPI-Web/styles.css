@@ -510,7 +510,6 @@ h2 {
 .other-more-row button { padding: 8px 20px; border: 1px solid #a98a68; border-radius: 4px; color: var(--brown-dark); background: #fffaf2; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 .other-more-row button:hover, .other-more-row button:focus-visible { background: #f4e8d7; }
 
-.salary-value-description a { color: var(--brown-dark); }
 .salary-value-filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 18px 12px; }
 .salary-value-legend { display: flex; gap: 12px; padding: 0 18px 10px; font-size: 11px; }
 .salary-value-filters button {
