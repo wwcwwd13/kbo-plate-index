@@ -524,15 +524,19 @@ h2 {
   cursor: pointer;
 }
 .salary-value-filters button[aria-pressed="true"] { background: #f4e8d7; border-color: #a98a68; font-weight: 700; }
-.other-table.salary-value-table { width: auto; min-width: 0; }
+.salary-value-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+}
+.other-table.salary-value-table { min-width: 0; }
+.salary-value-table caption { padding: 5px 9px; text-align: left; font-weight: 700; }
+.salary-value-table th, .salary-value-table td { padding: 5px 8px; }
 .salary-value-table tr > :first-child { text-align: center; }
 .salary-value-table tr > :nth-child(2) { text-align: left; }
-.salary-value-table small { display: block; color: var(--muted); font-size: 10px; font-weight: 400; }
-.salary-value-table small a { color: inherit; font-weight: inherit; }
-.salary-value-table td small { white-space: normal; }
 .salary-value-table td:last-child { font-weight: 700; }
-@media (max-width: 480px) {
-  .salary-value-table th, .salary-value-table td { padding-inline: 7px; }
+@media (max-width: 680px) {
+  .salary-value-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 .about-page-content {

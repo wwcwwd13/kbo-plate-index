@@ -1821,18 +1821,31 @@ function InternationalPlayersTable({ title, players, showRole = false }) {
 
 const salaryNumber = new Intl.NumberFormat("ko-KR");
 const salaryValueNumber = new Intl.NumberFormat("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const salaryRateNumber = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 4 });
+const SALARY_PREVIEW_COUNT = 10;
 
-function ForeignSalaryDetails({ salary, exchange }) {
-  const original = salary.currency === "JPY" ? `${salaryNumber.format(salary.amount)}엔` : `$${salaryNumber.format(salary.amount)}`;
-  const basis = exchange.dateBasis === "signed" ? "계약일" : "발표일";
-  const unit = salary.currency === "JPY" ? "1엔" : "1달러";
-  return <small>
-    <a href={exchange.source}
-      aria-label={`${original} · ${basis} ${exchange.contractDate} · ${exchange.rateDate} 고시 ${unit}당 ${salaryRateNumber.format(exchange.krwPerUnit)}원 · 계약 출처`}>
-      {original} · {exchange.contractDate} {basis}
-    </a>
-  </small>;
+function SalaryValueTable({ title, players, expanded }) {
+  return <div className="other-table-scroll">
+    <table className="other-table salary-value-table">
+      <caption>{title}</caption>
+      <thead><tr>
+        <th scope="col">순위</th><th scope="col">선수</th><th scope="col">폼</th><th scope="col">연봉</th>
+        <th scope="col" aria-sort="descending" aria-label="가성비 · 1억원당">가성비</th>
+      </tr></thead>
+      <tbody>
+        {players.slice(0, expanded ? players.length : SALARY_PREVIEW_COUNT).map((player, index) => <tr key={player.playerId}>
+          <td>{index + 1}</td>
+          <th scope="row" className={player.contractType === "아시아쿼터" ? "is-asia-quota"
+            : player.isDomesticPlayer !== true && ["자유선발", "부상 대체"].includes(player.contractType) ? "is-foreign-player" : undefined}>
+            <InternationalPlayerName player={player} />
+          </th>
+          <td className={ratingBand(player.rating)}>{formatRating(player.rating)}</td>
+          <td>{player.exchange && "약 "}{salaryNumber.format(Math.round(player.salaryKrw / 10_000))}만원</td>
+          <td>{salaryValueNumber.format(player.value)}</td>
+        </tr>)}
+        {!players.length && <tr><td colSpan={5}>표시할 선수가 없습니다.</td></tr>}
+      </tbody>
+    </table>
+  </div>;
 }
 
 function SalaryValueRanking({ ranking }) {
@@ -1842,14 +1855,14 @@ function SalaryValueRanking({ ranking }) {
   const teams = [...new Set(ranked.map((player) => ratingTeamKey(player.team)).filter(Boolean))]
     .sort((a, b) => teamOrderIndex(a) - teamOrderIndex(b) || a.localeCompare(b, "ko"));
   const players = team ? ranked.filter((player) => ratingTeamKey(player.team) === team) : ranked;
+  const batters = players.filter((player) => player.role === "batter");
+  const pitchers = players.filter((player) => player.role === "pitcher");
 
   return <section className="sheet-card other-card" aria-labelledby="salary-value-title">
     <div className="sheet-card-header"><h2 id="salary-value-title">연봉 대비 폼 순위</h2></div>
     {!ranking ? <p className="lineup-description">이 시즌의 연봉 자료는 아직 없습니다.</p> : <>
       <p className="lineup-description salary-value-description">
-        폼 {SALARY_VALUE_BASE}을 대체선수 기준으로 두고, 초과분을 연봉으로 나눴습니다.
-        외화 연봉은 계약일 환율로 원화 환산했습니다. 계약일이 공개되지 않으면 발표일, 고시가 없으면 직전 고시일을 적용했습니다.
-        연봉은 KBO 등록 금액이며 단기 계약도 같은 기준으로 집계합니다.
+        가성비는 연봉 1억원당 폼 {SALARY_VALUE_BASE} 초과분입니다. 외화 연봉은 계약 당시 환율로 환산했습니다.
         {ranking.eligible > 0 && <> 폼 {SALARY_VALUE_BASE} 이상 {ranking.eligible}명 중 {ranked.length}명 집계.</>}
         {" "}<a href="https://www.koreabaseball.com/Player/Search.aspx">연봉 출처</a>
         {" · "}<a href="https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html">환율 출처</a>
@@ -1866,31 +1879,15 @@ function SalaryValueRanking({ ranking }) {
         <span className="legend-name-sample is-foreign-player">외국인 선수</span>
         <span className="legend-name-sample is-asia-quota">아시아쿼터</span>
       </div>
-      {players.length ? <>
-        <div className="other-table-scroll">
-          <table className="other-table salary-value-table" aria-label={`연봉 대비 폼 순위 · ${team || "전체"}`}>
-            <thead><tr>
-              <th scope="col">순위</th><th scope="col">선수</th><th scope="col">폼</th><th scope="col">연봉</th>
-              <th scope="col" aria-sort="descending">가성비 <small>1억원당</small></th>
-            </tr></thead>
-            <tbody>{players.slice(0, expanded ? players.length : 10).map((player, index) => <tr key={player.playerId}>
-              <td>{index + 1}</td>
-              <th scope="row" className={player.contractType === "아시아쿼터" ? "is-asia-quota"
-                : player.isDomesticPlayer !== true && ["자유선발", "부상 대체"].includes(player.contractType) ? "is-foreign-player" : undefined}>
-                <InternationalPlayerName player={player} />
-                <small>{ratingTeamKey(player.team)} · {player.role === "pitcher" ? "투수" : "타자"}</small>
-              </th>
-              <td className={ratingBand(player.rating)}>{formatRating(player.rating)}</td>
-              <td>{player.exchange && "약 "}{salaryNumber.format(Math.round(player.salaryKrw / 10_000))}만원
-                {player.exchange && <ForeignSalaryDetails salary={player.salary} exchange={player.exchange} />}
-              </td>
-              <td>{salaryValueNumber.format(player.value)}</td>
-            </tr>)}</tbody>
-          </table>
-        </div>
-        {players.length > 10 && <div className="other-more-row"><button type="button" aria-expanded={expanded}
-          onClick={() => setExpanded((open) => !open)}>{expanded ? "접기 · 상위 10명" : `더보기 · 전체 ${players.length}명`}</button></div>}
-      </> : <p className="lineup-description">표시할 선수가 없습니다.</p>}
+      <div className="salary-value-grid">
+        <SalaryValueTable title="타자" players={batters} expanded={expanded} />
+        <SalaryValueTable title="투수" players={pitchers} expanded={expanded} />
+      </div>
+      {Math.max(batters.length, pitchers.length) > SALARY_PREVIEW_COUNT && <div className="other-more-row">
+        <button type="button" aria-expanded={expanded} onClick={() => setExpanded((open) => !open)}>
+          {expanded ? "접기 · 부문별 상위 10명" : `더보기 · 전체 ${players.length}명`}
+        </button>
+      </div>}
     </>}
   </section>;
 }
