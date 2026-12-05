@@ -166,7 +166,7 @@ function FormChart({ timeline, tradeDate, highlightedPlayerId }) {
       aria-label={`선택한 선수들의 날짜별 폼 추이${tradeDate ? ` · 트레이드 ${tradeDate}` : ""}`} /></>;
 }
 
-export default function PlayerComparison({ teamKey }) {
+export default function PlayerComparison({ teamKey, playerHref }) {
   const [roster, setRoster] = useState(null);
   const [rosterError, setRosterError] = useState(false);
   const [rosterAttempt, setRosterAttempt] = useState(0);
@@ -305,10 +305,13 @@ export default function PlayerComparison({ teamKey }) {
             <ul className="compare-legend" aria-label="비교할 선수">
               {selected.map(({ id, slot, player, chartName }) => {
                 const history = player ? histories[id] : undefined;
+                const href = playerHref(player);
                 return <li key={id} style={{ "--series-color": seriesColor(slot), "--series-line": lineType(slot) }} aria-busy={Boolean(player && history === undefined)}
                   onMouseEnter={() => setHoveredPlayerId(id)} onMouseLeave={() => setHoveredPlayerId(null)}>
                   <span className="compare-legend-line" aria-hidden="true" />
-                  <span className="compare-legend-name">{chartName}</span>
+                  {href
+                    ? <a className="compare-legend-name" href={href}>{chartName}</a>
+                    : <span className="compare-legend-name">{chartName}</span>}
                   {(usesComparisonTeam(preset?.id) || preset?.id === "asia-quota") && preset.entryNotes?.has(id) && <small>{preset.entryNotes.get(id)}</small>}
                   {player?.contractType === "아시아쿼터" && <small title="아시아쿼터">AQ</small>}
                   {player?.released && <small>소속 말소</small>}

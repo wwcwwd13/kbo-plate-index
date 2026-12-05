@@ -84,6 +84,7 @@
 .compare-tooltip-row.is-dimmed { opacity: .4; }
 .compare-tooltip-score { margin-left: auto; padding-left: 4px; font-variant-numeric: tabular-nums; }
 .compare-legend-name { min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+a.compare-legend-name { color: var(--brand-blue-dark); text-decoration: underline; text-underline-offset: 2px; }
 .compare-remove { flex: 0 0 24px; height: 24px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: #5d6165; font-size: 16px; cursor: pointer; }
 .compare-remove:hover { background: #e1e5e8; }
 .compare-legend small { color: #60676c; font-size: 11px; }

@@ -3499,7 +3499,7 @@ function App() {
   if (isPagePath("compare")) return (
     <div className="page-shell">
       <PageHeader />
-      <PlayerComparison teamKey={ratingTeamKey} />
+      <PlayerComparison teamKey={ratingTeamKey} playerHref={playerPageHref} />
       <SiteFooter />
     </div>
   );
