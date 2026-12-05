@@ -3,11 +3,29 @@ const TEAM_ALIASES = {
   kt: "KT", ob: "두산", lt: "롯데", kia: "KIA", wo: "키움"
 };
 export const KBO_TEAMS = Object.values(TEAM_ALIASES);
-const KBO_CLUBS = new Set(KBO_TEAMS);
 
 export function teamKey(value) {
   const key = String(value ?? "").trim().toLowerCase();
   return TEAM_ALIASES[key] ?? String(value ?? "").trim();
+}
+
+// Ulsan uses the same free-agent label for its domestic and foreign signings.
+// https://www.news1.kr/sports/baseball/6373479
+const ULSAN_2026_FOREIGN_PLAYERS = new Set([
+  "player:kbo:31012:batter", // Alex Hall
+  "player:kbo:31017:pitcher", // Akitake Okada
+  "player:kbo:31011:pitcher", // Jui Kobayashi
+  "player:kbo:31048:pitcher", // Taisei Naga
+  "player:uswhales:sono-yuto-20000720:pitcher"
+]);
+
+export function internationalContractType(player) {
+  if (player.team === "울산") {
+    return ULSAN_2026_FOREIGN_PLAYERS.has(player.playerId) ? "foreign-player" : undefined;
+  }
+  if (player.contractType === "아시아쿼터") return "asia-quota";
+  if (player.isDomesticPlayer !== true && ["자유선발", "부상 대체"].includes(player.contractType)) return "foreign-player";
+  return undefined;
 }
 
 export function ratingOrder(a, b) {
@@ -138,19 +156,17 @@ export function buildOtherStats(data, standings, latestDiff, { archived = false,
   }
   const all = [...players.values()];
   const byRole = (role, filter = () => true) => all.filter((player) => player.role === role && filter(player)).sort(ratingOrder);
-  const international = all.filter((player) => {
-    const club = player.team === "고양" ? "키움" : player.team;
-    return KBO_CLUBS.has(club) && player.rating != null && Number.isFinite(Number(player.rating));
-  }).sort(ratingOrder);
+  const international = all.filter((player) => player.rating != null && Number.isFinite(Number(player.rating)))
+    .sort(ratingOrder);
   return {
     teams,
     salaryValue: salaries ? buildSalaryValueRankings(all, salaries, exchangeRates) : null,
     highSalaryLowForm: salaries ? buildSalaryValueRankings(all, salaries, exchangeRates, { bySalary: true }) : null,
     batters: byRole("batter").slice(0, 50),
     pitchers: byRole("pitcher").slice(0, 50),
-    foreignPitchers: international.filter((player) => player.contractType === "자유선발" && player.role === "pitcher"),
-    foreignBatters: international.filter((player) => player.contractType === "자유선발" && player.role === "batter"),
-    asiaQuota: international.filter((player) => player.contractType === "아시아쿼터")
+    foreignPitchers: international.filter((player) => internationalContractType(player) === "foreign-player" && player.role === "pitcher"),
+    foreignBatters: international.filter((player) => internationalContractType(player) === "foreign-player" && player.role === "batter"),
+    asiaQuota: international.filter((player) => internationalContractType(player) === "asia-quota")
   };
 }
 

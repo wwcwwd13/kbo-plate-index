@@ -5,7 +5,7 @@ import { fetch2026FinalStandings, fetchLeagueMonthlyMovements, fetchOtherStats, 
 import { selectedRatingModel } from "./ratingModel";
 import { selectedSeason, seasonHref, seasonSwitchUrl } from "./season";
 import modelEffects from "./content/model-effects.json";
-import { buildLineupPools, buildOtherStats, lineupWeightedRating, moveLineupBatter, rankTeamsByMetric, ratingOrder, SALARY_VALUE_BASE } from "./otherStats";
+import { buildLineupPools, buildOtherStats, internationalContractType, lineupWeightedRating, moveLineupBatter, rankTeamsByMetric, ratingOrder, SALARY_VALUE_BASE } from "./otherStats";
 import { ratingAxisScale, ratingBandAreas, visibleLineRatings } from "./ratingChartAxis";
 import { initialRatingLines } from "./initialRating";
 import PlayerComparison from "./PlayerComparison";
@@ -1821,28 +1821,9 @@ const salaryNumber = new Intl.NumberFormat("ko-KR");
 const salaryValueNumber = new Intl.NumberFormat("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const SALARY_PREVIEW_COUNT = 10;
 const SALARY_CONTRACT_FILTERS = [
-  ["is-foreign-player", "외국인 선수"],
-  ["is-asia-quota", "아시아쿼터"]
+  ["foreign-player", "외국인 선수"],
+  ["asia-quota", "아시아쿼터"]
 ];
-// Ulsan uses the same free-agent label for its domestic and foreign signings.
-// https://www.news1.kr/sports/baseball/6373479
-const ULSAN_2026_FOREIGN_PLAYERS = new Set([
-  "player:kbo:31012:batter", // Alex Hall
-  "player:kbo:31017:pitcher", // Akitake Okada
-  "player:kbo:31011:pitcher", // Jui Kobayashi
-  "player:kbo:31048:pitcher", // Taisei Naga
-  "player:uswhales:sono-yuto-20000720:pitcher"
-]);
-
-function salaryContractClass(player) {
-  if (ratingTeamKey(player.team) === "울산") {
-    return ULSAN_2026_FOREIGN_PLAYERS.has(player.playerId) ? "is-foreign-player" : undefined;
-  }
-  if (player.contractType === "아시아쿼터") return "is-asia-quota";
-  if (player.isDomesticPlayer !== true && ["자유선발", "부상 대체"].includes(player.contractType)) return "is-foreign-player";
-  return undefined;
-}
-
 function SalaryRankingTable({ title, players, expanded, bySalary }) {
   return <div className="other-table-scroll">
     <table className="other-table salary-value-table">
@@ -1853,18 +1834,21 @@ function SalaryRankingTable({ title, players, expanded, bySalary }) {
         {!bySalary && <th scope="col" aria-sort="descending" aria-label="가성비 · 1억원당">가성비</th>}
       </tr></thead>
       <tbody>
-        {players.slice(0, expanded ? players.length : SALARY_PREVIEW_COUNT).map((player, index) => <tr key={player.playerId}>
-          <td>{index + 1}</td>
-          <th scope="row" className={salaryContractClass(player)}>
-            <span className="salary-player-label">
-              <InternationalPlayerName player={player} />
-              <small>{ratingTeamKey(player.team)}</small>
-            </span>
-          </th>
-          <td className={ratingBand(player.rating)}>{formatRating(player.rating)}</td>
-          <td>{player.salaryConverted && "약 "}{salaryNumber.format(Math.round(player.salaryKrw / 10_000))}만원</td>
-          {!bySalary && <td>{salaryValueNumber.format(player.value)}</td>}
-        </tr>)}
+        {players.slice(0, expanded ? players.length : SALARY_PREVIEW_COUNT).map((player, index) => {
+          const contractType = internationalContractType(player);
+          return <tr key={player.playerId}>
+            <td>{index + 1}</td>
+            <th scope="row" className={contractType ? `is-${contractType}` : undefined}>
+              <span className="salary-player-label">
+                <InternationalPlayerName player={player} />
+                <small>{ratingTeamKey(player.team)}</small>
+              </span>
+            </th>
+            <td className={ratingBand(player.rating)}>{formatRating(player.rating)}</td>
+            <td>{player.salaryConverted && "약 "}{salaryNumber.format(Math.round(player.salaryKrw / 10_000))}만원</td>
+            {!bySalary && <td>{salaryValueNumber.format(player.value)}</td>}
+          </tr>;
+        })}
         {!players.length && <tr><td colSpan={bySalary ? 4 : 5}>표시할 선수가 없습니다.</td></tr>}
       </tbody>
     </table>
@@ -1880,7 +1864,7 @@ function SalaryRanking({ id, title, ranking, bySalary = false }) {
   const filters = [["", "전체"], ...SALARY_CONTRACT_FILTERS, ...teams.map((team) => [team, team])];
   const contractFilter = SALARY_CONTRACT_FILTERS.some(([key]) => key === filter);
   const players = filter ? ranked.filter((player) => (
-    contractFilter ? salaryContractClass(player) === filter : ratingTeamKey(player.team) === filter
+    contractFilter ? internationalContractType(player) === filter : ratingTeamKey(player.team) === filter
   )) : ranked;
   const batters = players.filter((player) => player.role === "batter");
   const pitchers = players.filter((player) => player.role === "pitcher");
