@@ -2453,3 +2453,29 @@ h2 {
 @media (max-width: 400px) {
   .stats-panel .international-player-table tr > :is(th, td) { padding-inline: 4px; }
 }
+
+/* Keep comparable columns in the same position in both role tables. */
+.stats-panel .salary-value-grid { align-items: start; gap: 16px; }
+.stats-panel .other-table { font-variant-numeric: tabular-nums; line-height: 1.35; }
+.stats-panel .other-table caption { padding: 10px 12px; border-bottom: 1px solid #dce1e5; }
+.stats-panel .other-table tr > :is(th, td) { padding: 6px 8px; vertical-align: middle; }
+.stats-panel .other-table thead th { color: #4f5b65; background: #f1f4f6; }
+.stats-panel .other-table tr > :first-child:not([colspan]) { width: 3em; text-align: center; }
+.stats-panel .other-table tr > :nth-child(2) { text-align: left; }
+.stats-panel .other-table td[colspan] { padding: 16px; text-align: center; color: var(--muted); }
+.stats-panel .other-team-table { width: min(100%, 620px); }
+.stats-panel .other-team-table thead th:nth-child(n+3) { width: 20%; }
+.stats-panel .other-team-table .team-emblem { width: 26px; }
+.stats-panel .salary-value-table thead th:nth-child(3) { width: 12%; }
+.stats-panel .salary-value-table thead th:nth-child(4) { width: 26%; }
+.stats-panel .salary-value-table thead th:nth-child(5) { width: 14%; }
+.stats-panel .form-rank-table thead th:nth-child(3) { width: 18%; }
+.stats-panel .form-rank-table thead th:nth-child(4) { width: 14%; }
+.stats-panel .form-rank-table thead th:nth-child(5) { width: 18%; }
+.stats-panel :is(.form-rank-table, .international-player-table) tr > :nth-child(3) { text-align: center; }
+.stats-panel .international-player-table thead th:nth-last-child(-n+2) { width: 3.8em; }
+.stats-panel .international-player-table tr > :is(th, td) { padding-inline: 5px; }
+@media (max-width: 480px) {
+  .stats-panel .other-table tr > :is(th, td) { padding-inline: 4px; }
+  .stats-panel .other-table tr > :first-child:not([colspan]) { width: 2.6em; }
+}
