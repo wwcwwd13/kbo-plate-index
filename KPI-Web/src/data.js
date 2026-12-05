@@ -116,16 +116,19 @@ export async function fetchTeamRatings(season = selectedSeason()) {
 }
 
 export async function fetchOtherStats() {
-  const [ratings, standings, latestDiff] = await Promise.all([
+  const archived = selectedSeason() === "2026";
+  const [ratings, standings, latestDiff, salaryData, exchangeRateData] = await Promise.all([
     fetchTeamRatings(),
-    selectedSeason() === "2027" ? { teams: [] } : fetchJson(staticDataPath("final-standings-2026.json")),
-    fetchRatingDiff()
+    archived ? fetchJson(staticDataPath("final-standings-2026.json")) : { teams: [] },
+    fetchRatingDiff(),
+    archived ? import("./content/player-salaries-2026.json") : null,
+    archived ? import("./content/salary-exchange-rates-2026.json") : null
   ]);
   // The preview inherits the last roster state without copying its event history.
   const archiveRatings = ratings.meta?.modelVersion === OPENING_PREVIEW_MODEL
     ? await fetchTeamRatings("2026").catch(() => null)
     : null;
-  return { ratings, standings, latestDiff, archiveRatings };
+  return { ratings, standings, latestDiff, archiveRatings, salaries: salaryData?.default, exchangeRates: exchangeRateData?.default };
 }
 
 export async function fetchRatingDiffDates() {

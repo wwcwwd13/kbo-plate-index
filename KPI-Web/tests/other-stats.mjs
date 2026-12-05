@@ -53,4 +53,20 @@ assert.deepEqual(salaryValue.ranked.map(({ playerId, salaryKrw, value }) => [pla
   ["high-cost", 1_000_000_000, 2], ["yen", 200_000_000, 1.5], ["equal", 30_000_000, 0]
 ]);
 assert.equal(result.salaryValue, null);
+const belowBaseline = buildSalaryValueRankings([
+  { playerId: "equal", rating: 50 },
+  { playerId: "low", rating: 49.999 },
+  { playerId: "high-salary", rating: 47 },
+  { playerId: "below-no-salary", rating: 45 },
+  { playerId: "above", rating: 50.001 }
+], {
+  equal: { amount: 20_000_000, currency: "KRW" },
+  low: { amount: 20_000_000, currency: "KRW" },
+  "high-salary": { amount: 100_000, currency: "USD" },
+  above: { amount: 200_000_000, currency: "KRW" }
+}, { "high-salary": { krwPerUnit: 1450 } }, { bySalary: true });
+assert.equal(belowBaseline.eligible, 4);
+assert.deepEqual(belowBaseline.ranked.map(({ playerId, salaryKrw }) => [playerId, salaryKrw]), [
+  ["high-salary", 145_000_000], ["equal", 20_000_000], ["low", 20_000_000]
+]);
 console.log("Other stats transformation passed");

@@ -6,8 +6,6 @@ import { selectedRatingModel } from "./ratingModel";
 import { selectedSeason, seasonHref, seasonSwitchUrl } from "./season";
 import modelEffects from "./content/model-effects.json";
 import { buildLineupPools, buildOtherStats, lineupWeightedRating, moveLineupBatter, rankTeamsByMetric, ratingOrder, SALARY_VALUE_BASE } from "./otherStats";
-import salaries2026 from "./content/player-salaries-2026.json";
-import salaryExchangeRates2026 from "./content/salary-exchange-rates-2026.json";
 import { ratingAxisScale, ratingBandAreas, visibleLineRatings } from "./ratingChartAxis";
 import { initialRatingLines } from "./initialRating";
 import PlayerComparison from "./PlayerComparison";
@@ -1823,13 +1821,14 @@ const salaryNumber = new Intl.NumberFormat("ko-KR");
 const salaryValueNumber = new Intl.NumberFormat("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const SALARY_PREVIEW_COUNT = 10;
 
-function SalaryValueTable({ title, players, expanded }) {
+function SalaryRankingTable({ title, players, expanded, bySalary }) {
   return <div className="other-table-scroll">
     <table className="other-table salary-value-table">
       <caption>{title}</caption>
       <thead><tr>
-        <th scope="col">순위</th><th scope="col">선수</th><th scope="col">폼</th><th scope="col">연봉</th>
-        <th scope="col" aria-sort="descending" aria-label="가성비 · 1억원당">가성비</th>
+        <th scope="col">순위</th><th scope="col">선수</th><th scope="col">폼</th>
+        <th scope="col" aria-sort={bySalary ? "descending" : undefined}>연봉</th>
+        {!bySalary && <th scope="col" aria-sort="descending" aria-label="가성비 · 1억원당">가성비</th>}
       </tr></thead>
       <tbody>
         {players.slice(0, expanded ? players.length : SALARY_PREVIEW_COUNT).map((player, index) => <tr key={player.playerId}>
@@ -1839,16 +1838,16 @@ function SalaryValueTable({ title, players, expanded }) {
             <InternationalPlayerName player={player} />
           </th>
           <td className={ratingBand(player.rating)}>{formatRating(player.rating)}</td>
-          <td>{player.exchange && "약 "}{salaryNumber.format(Math.round(player.salaryKrw / 10_000))}만원</td>
-          <td>{salaryValueNumber.format(player.value)}</td>
+          <td>{player.salaryConverted && "약 "}{salaryNumber.format(Math.round(player.salaryKrw / 10_000))}만원</td>
+          {!bySalary && <td>{salaryValueNumber.format(player.value)}</td>}
         </tr>)}
-        {!players.length && <tr><td colSpan={5}>표시할 선수가 없습니다.</td></tr>}
+        {!players.length && <tr><td colSpan={bySalary ? 4 : 5}>표시할 선수가 없습니다.</td></tr>}
       </tbody>
     </table>
   </div>;
 }
 
-function SalaryValueRanking({ ranking }) {
+function SalaryRanking({ id, title, ranking, bySalary = false }) {
   const [team, setTeam] = useState("");
   const [expanded, setExpanded] = useState(false);
   const ranked = ranking?.ranked ?? [];
@@ -1858,11 +1857,11 @@ function SalaryValueRanking({ ranking }) {
   const batters = players.filter((player) => player.role === "batter");
   const pitchers = players.filter((player) => player.role === "pitcher");
 
-  return <section className="sheet-card other-card" aria-labelledby="salary-value-title">
-    <div className="sheet-card-header"><h2 id="salary-value-title">폼 가성비</h2></div>
+  return <section className="sheet-card other-card" aria-labelledby={id}>
+    <div className="sheet-card-header"><h2 id={id}>{title}</h2></div>
     {!ranking ? <p className="lineup-description">이 시즌의 연봉 자료는 아직 없습니다.</p> : <>
-      <p className="lineup-description">폼 {SALARY_VALUE_BASE}을 대체선수 기준으로 잡았습니다.</p>
-      <div className="salary-value-filters" role="group" aria-label="폼 가성비 팀 필터">
+      <p className="lineup-description">{bySalary ? `폼 ${SALARY_VALUE_BASE} 이하 · 연봉 높은 순` : `폼 ${SALARY_VALUE_BASE}을 대체선수 기준으로 잡았습니다.`}</p>
+      <div className="salary-value-filters" role="group" aria-label={`${title} 팀 필터`}>
         {["", ...teams].map((club) =>
           <button key={club} type="button" aria-pressed={team === club} onClick={() => {
             setTeam(club);
@@ -1875,8 +1874,8 @@ function SalaryValueRanking({ ranking }) {
         <span className="legend-name-sample is-asia-quota">아시아쿼터</span>
       </div>
       <div className="salary-value-grid">
-        <SalaryValueTable title="타자" players={batters} expanded={expanded} />
-        <SalaryValueTable title="투수" players={pitchers} expanded={expanded} />
+        <SalaryRankingTable title="타자" players={batters} expanded={expanded} bySalary={bySalary} />
+        <SalaryRankingTable title="투수" players={pitchers} expanded={expanded} bySalary={bySalary} />
       </div>
       {Math.max(batters.length, pitchers.length) > SALARY_PREVIEW_COUNT && <div className="other-more-row">
         <button type="button" aria-expanded={expanded} onClick={() => setExpanded((open) => !open)}>
@@ -1911,8 +1910,7 @@ function OtherPage() {
 
   const archived = selectedSeason() === "2026";
   const stats = useMemo(() => payload ? buildOtherStats(payload.ratings, payload.standings, payload.latestDiff, {
-    archived, archiveRatings: payload.archiveRatings, salaries: archived ? salaries2026 : null,
-    exchangeRates: archived ? salaryExchangeRates2026 : undefined
+    archived, archiveRatings: payload.archiveRatings, salaries: payload.salaries, exchangeRates: payload.exchangeRates
   }) : null, [payload, archived]);
   const lineupPools = useMemo(() => payload && !archived ? buildLineupPools(payload.ratings) : [], [payload, archived]);
   const strengthRanks = useMemo(() => stats ? Object.fromEntries(
@@ -1971,7 +1969,8 @@ function OtherPage() {
               <InternationalPlayersTable title="아시아쿼터" players={stats.asiaQuota} showRole />
             </div>
           </section>
-          <SalaryValueRanking ranking={stats.salaryValue} />
+          <SalaryRanking id="salary-value-title" title="폼 가성비" ranking={stats.salaryValue} />
+          <SalaryRanking id="high-salary-low-form-title" title="아쉬운 선수들" ranking={stats.highSalaryLowForm} bySalary />
           <section className="sheet-card other-card" aria-labelledby="ranking-title">
             <div className="sheet-card-header"><div><p className="kicker">PLAYER RANKINGS</p><h2 id="ranking-title">전체 선수 폼 순위</h2></div></div>
             <div className="other-table-scroll"><table className="other-table other-ranking-table">

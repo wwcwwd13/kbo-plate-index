@@ -18,12 +18,13 @@ export function ratingOrder(a, b) {
 export const SALARY_VALUE_BASE = 50;
 const ONE_HUNDRED_MILLION_WON = 100_000_000;
 
-export function buildSalaryValueRankings(players, salaries, exchangeRates = {}) {
+export function buildSalaryValueRankings(players, salaries, exchangeRates = {}, { bySalary = false } = {}) {
   const ranked = [];
   let eligible = 0;
   for (const player of players) {
     const rating = Number(player.rating);
-    if (!Number.isFinite(rating) || rating < SALARY_VALUE_BASE) continue;
+    if (player.rating == null || !Number.isFinite(rating)
+      || (bySalary ? rating > SALARY_VALUE_BASE : rating < SALARY_VALUE_BASE)) continue;
     eligible += 1;
     const salary = salaries[player.playerId];
     if (!salary || !Number.isFinite(salary.amount) || salary.amount <= 0) continue;
@@ -32,9 +33,10 @@ export function buildSalaryValueRankings(players, salaries, exchangeRates = {}) 
     if (!Number.isFinite(rate) || rate <= 0) continue;
     const salaryKrw = salary.amount * rate;
     const value = (rating - SALARY_VALUE_BASE) * ONE_HUNDRED_MILLION_WON / salaryKrw;
-    ranked.push({ ...player, salary, salaryKrw, exchange, value });
+    ranked.push({ ...player, salaryKrw, salaryConverted: exchange != null, value });
   }
-  ranked.sort((a, b) => b.value - a.value || ratingOrder(a, b) || a.playerId.localeCompare(b.playerId));
+  ranked.sort((a, b) => (bySalary ? b.salaryKrw - a.salaryKrw : b.value - a.value)
+    || ratingOrder(a, b) || a.playerId.localeCompare(b.playerId));
   return { ranked, eligible };
 }
 
@@ -139,6 +141,7 @@ export function buildOtherStats(data, standings, latestDiff, { archived = false,
   return {
     teams,
     salaryValue: salaries ? buildSalaryValueRankings(all, salaries, exchangeRates) : null,
+    highSalaryLowForm: salaries ? buildSalaryValueRankings(all, salaries, exchangeRates, { bySalary: true }) : null,
     batters: byRole("batter").slice(0, 50),
     pitchers: byRole("pitcher").slice(0, 50),
     foreignPitchers: international.filter((player) => player.contractType === "자유선발" && player.role === "pitcher"),
