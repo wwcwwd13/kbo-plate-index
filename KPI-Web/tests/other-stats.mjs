@@ -69,4 +69,9 @@ assert.equal(belowBaseline.eligible, 4);
 assert.deepEqual(belowBaseline.ranked.map(({ playerId, salaryKrw }) => [playerId, salaryKrw]), [
   ["high-salary", 145_000_000], ["equal", 20_000_000], ["low", 20_000_000]
 ]);
+const extendedSalary = buildSalaryValueRankings([{ playerId: "extension", rating: 64.5 }], {
+  extension: { amount: 50_000, currency: "USD", extensions: [{ amount: 50_000, krwPerUnit: 1500 }] }
+}, { extension: { krwPerUnit: 1400 } }).ranked[0];
+assert.equal(extendedSalary.salaryKrw, 145_000_000);
+assert.equal(extendedSalary.value, 10);
 console.log("Other stats transformation passed");

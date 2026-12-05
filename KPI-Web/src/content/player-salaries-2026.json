@@ -436,7 +436,9 @@
   "player:kbo:55300:pitcher": {"amount": 31000000, "currency": "KRW"},
   "player:kbo:55301:pitcher": {"amount": 33000000, "currency": "KRW"},
   "player:kbo:55313:pitcher": {"amount": 40000000, "currency": "KRW"},
-  "player:kbo:55322:pitcher": {"amount": 50000, "currency": "USD"},
+  "player:kbo:55322:pitcher": {"amount": 50000, "currency": "USD", "extensions": [
+    {"amount": 50000, "contractDate": "2026-05-28", "dateBasis": "announced", "rateDate": "2026-05-28", "krwPerUnit": 1502.832056, "source": "https://heroesbaseball.co.kr/story/heroesNews/view.do?num=22575"}
+  ]},
   "player:kbo:55339:batter": {"amount": 31000000, "currency": "KRW"},
   "player:kbo:55348:pitcher": {"amount": 200000, "currency": "USD"},
   "player:kbo:55359:pitcher": {"amount": 30000000, "currency": "KRW"},

@@ -31,7 +31,11 @@ export function buildSalaryValueRankings(players, salaries, exchangeRates = {}, 
     const exchange = salary.currency === "KRW" ? null : exchangeRates[player.playerId];
     const rate = salary.currency === "KRW" ? 1 : exchange?.krwPerUnit;
     if (!Number.isFinite(rate) || rate <= 0) continue;
-    const salaryKrw = salary.amount * rate;
+    const extensionKrw = (salary.extensions ?? []).reduce(
+      (sum, extension) => sum + extension.amount * extension.krwPerUnit, 0
+    );
+    const salaryKrw = salary.amount * rate + extensionKrw;
+    if (!Number.isFinite(salaryKrw) || salaryKrw <= 0) continue;
     const value = (rating - SALARY_VALUE_BASE) * ONE_HUNDRED_MILLION_WON / salaryKrw;
     ranked.push({ ...player, salaryKrw, salaryConverted: exchange != null, value });
   }

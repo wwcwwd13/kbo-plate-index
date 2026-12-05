@@ -1835,7 +1835,10 @@ function SalaryRankingTable({ title, players, expanded, bySalary }) {
           <td>{index + 1}</td>
           <th scope="row" className={player.contractType === "아시아쿼터" ? "is-asia-quota"
             : player.isDomesticPlayer !== true && ["자유선발", "부상 대체"].includes(player.contractType) ? "is-foreign-player" : undefined}>
-            <InternationalPlayerName player={player} />
+            <span className="salary-player-label">
+              <InternationalPlayerName player={player} />
+              <small>{ratingTeamKey(player.team)}</small>
+            </span>
           </th>
           <td className={ratingBand(player.rating)}>{formatRating(player.rating)}</td>
           <td>{player.salaryConverted && "약 "}{salaryNumber.format(Math.round(player.salaryKrw / 10_000))}만원</td>
@@ -1860,7 +1863,13 @@ function SalaryRanking({ id, title, ranking, bySalary = false }) {
   return <section className="sheet-card other-card" aria-labelledby={id}>
     <div className="sheet-card-header"><h2 id={id}>{title}</h2></div>
     {!ranking ? <p className="lineup-description">이 시즌의 연봉 자료는 아직 없습니다.</p> : <>
-      <p className="lineup-description">{bySalary ? `폼 ${SALARY_VALUE_BASE} 이하 · 연봉 높은 순` : `폼 ${SALARY_VALUE_BASE}을 대체선수 기준으로 잡았습니다.`}</p>
+      <div className="salary-value-notes">
+        <p>{bySalary ? `폼 ${SALARY_VALUE_BASE} 이하 · 연봉 높은 순` : `폼 ${SALARY_VALUE_BASE}을 대체선수 기준으로 잡았습니다.`}</p>
+        <div className="salary-value-legend">
+          <span className="legend-name-sample is-foreign-player">외국인 선수</span>
+          <span className="legend-name-sample is-asia-quota">아시아쿼터</span>
+        </div>
+      </div>
       <div className="salary-value-filters" role="group" aria-label={`${title} 팀 필터`}>
         {["", ...teams].map((club) =>
           <button key={club} type="button" aria-pressed={team === club} onClick={() => {
@@ -1868,10 +1877,6 @@ function SalaryRanking({ id, title, ranking, bySalary = false }) {
             setExpanded(false);
           }}>{club || "전체"}</button>
         )}
-      </div>
-      <div className="salary-value-legend">
-        <span className="legend-name-sample is-foreign-player">외국인 선수</span>
-        <span className="legend-name-sample is-asia-quota">아시아쿼터</span>
       </div>
       <div className="salary-value-grid">
         <SalaryRankingTable title="타자" players={batters} expanded={expanded} bySalary={bySalary} />

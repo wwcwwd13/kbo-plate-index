@@ -511,7 +511,17 @@ h2 {
 .other-more-row button:hover, .other-more-row button:focus-visible { background: #f4e8d7; }
 
 .salary-value-filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 18px 12px; }
-.salary-value-legend { display: flex; gap: 12px; padding: 0 18px 10px; font-size: 11px; }
+.salary-value-notes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding: 0 18px 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.salary-value-notes p { margin: 0; }
+.salary-value-legend { display: flex; gap: 12px; font-size: 11px; }
 .salary-value-filters button {
   padding: 5px 12px;
   border: 1px solid #cbb7a0;
@@ -529,7 +539,9 @@ h2 {
   gap: 12px 20px;
 }
 .other-table.salary-value-table { min-width: 0; }
-.salary-value-table caption { padding: 5px 9px; text-align: left; font-weight: 700; }
+.salary-value-table caption { padding: 5px 9px; text-align: left; font-size: 15px; font-weight: 700; }
+.salary-player-label { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.salary-player-label small { color: var(--muted); font-size: 10px; font-weight: 400; }
 .salary-value-table th, .salary-value-table td { padding: 5px 8px; }
 .salary-value-table tr > :first-child { text-align: center; }
 .salary-value-table tr > :nth-child(2) { text-align: left; }
