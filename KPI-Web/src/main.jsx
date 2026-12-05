@@ -1824,8 +1824,20 @@ const SALARY_CONTRACT_FILTERS = [
   ["is-foreign-player", "외국인 선수"],
   ["is-asia-quota", "아시아쿼터"]
 ];
+// Ulsan uses the same free-agent label for its domestic and foreign signings.
+// https://www.news1.kr/sports/baseball/6373479
+const ULSAN_2026_FOREIGN_PLAYERS = new Set([
+  "player:kbo:31012:batter", // Alex Hall
+  "player:kbo:31017:pitcher", // Akitake Okada
+  "player:kbo:31011:pitcher", // Jui Kobayashi
+  "player:kbo:31048:pitcher", // Taisei Naga
+  "player:uswhales:sono-yuto-20000720:pitcher"
+]);
 
 function salaryContractClass(player) {
+  if (ratingTeamKey(player.team) === "울산") {
+    return ULSAN_2026_FOREIGN_PLAYERS.has(player.playerId) ? "is-foreign-player" : undefined;
+  }
   if (player.contractType === "아시아쿼터") return "is-asia-quota";
   if (player.isDomesticPlayer !== true && ["자유선발", "부상 대체"].includes(player.contractType)) return "is-foreign-player";
   return undefined;
