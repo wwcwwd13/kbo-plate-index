@@ -1924,6 +1924,12 @@ function LineupComparison({ pools, asOf }) {
   </section>;
 }
 
+const OTHER_SECTIONS = [
+  ["팀", [["other-team-title", "팀 통계"], ["lineup-title", "라인업 폼 비교"]]],
+  ["선수", [["ranking-title", "전체 선수 폼 순위"], ["international-players-title", "외국인 선수 폼 순위"]]],
+  ["연봉", [["salary-value-title", "폼 가성비"], ["high-salary-low-form-title", "아쉬운 선수들"]]]
+];
+
 function OtherPage() {
   const [payload, setPayload] = useState(null);
   const [error, setError] = useState(null);
@@ -1939,6 +1945,14 @@ function OtherPage() {
   }, []);
 
   const archived = selectedSeason() === "2026";
+  const [hash, setHash] = useState(() => window.location.hash.slice(1));
+  useEffect(() => {
+    const sync = () => setHash(window.location.hash.slice(1));
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+  const sections = OTHER_SECTIONS.map(([group, links]) => [group, links.filter(([id]) => !archived || id !== "lineup-title")]);
+  const active = sections.some(([, links]) => links.some(([id]) => id === hash)) ? hash : "other-team-title";
   const stats = useMemo(() => payload ? buildOtherStats(payload.ratings, payload.standings, payload.latestDiff, {
     archived, archiveRatings: payload.archiveRatings, salaries: payload.salaries, exchangeRates: payload.exchangeRates
   }) : null, [payload, archived]);
@@ -1966,10 +1980,24 @@ function OtherPage() {
       <main className="page-content other-page-content">
         <div className="other-page-heading">
           <h2>기타 통계</h2>
-          <p>여러 통계를 테스트 중입니다.</p>
+          <span>{selectedSeason()} 시즌</span>
         </div>
+        <div className="other-workspace">
+          <nav className="stats-menu" aria-label="통계 선택">
+            {sections.map(([group, links]) => <div key={group}>
+              <strong>{group}</strong>
+              {links.map(([id, label]) => <a key={id} href={`#${id}`} aria-current={active === id ? "page" : undefined}
+                onClick={(event) => {
+                  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                  event.preventDefault();
+                  if (window.location.hash !== `#${id}`) window.history.pushState(null, "", `#${id}`);
+                  setHash(id);
+                }}>{label}</a>)}
+            </div>)}
+          </nav>
+          <div className="stats-panel">
         {error ? <section className="sheet-card"><LoadError>통계 데이터를 불러오지 못했습니다. API와 순위 데이터를 확인해 주세요.</LoadError></section> : !stats ? <section className="sheet-card"><LoadingState>기타 통계를 불러오는 중입니다.</LoadingState></section> : <>
-          <section className="sheet-card other-card" aria-labelledby="other-team-title">
+          {active === "other-team-title" && <section className="sheet-card other-card" aria-labelledby="other-team-title">
             <div className="sheet-card-header"><div><p className="kicker">CLUB STRENGTH</p><h2 id="other-team-title">팀 통계</h2></div></div>
             <div className="other-table-scroll"><table className="other-table other-team-table"><thead><tr>
               {OTHER_TEAM_COLUMNS.map(([key, label]) => key === "team" ? (
@@ -1990,31 +2018,35 @@ function OtherPage() {
                 <td className={rankTone(strengthRanks.pitcherStrength?.get(team.team))}>{formatStrengthWithRank(team.pitcherStrength, strengthRanks.pitcherStrength?.get(team.team))}</td>
               </tr>
             ))}</tbody></table></div>
-          </section>
-          <section className="sheet-card other-card" aria-labelledby="international-players-title">
+          </section>}
+          {active === "international-players-title" && <section className="sheet-card other-card" aria-labelledby="international-players-title">
             <div className="sheet-card-header"><h2 id="international-players-title">외국인 선수 폼 순위</h2></div>
             <div className="international-player-grid">
               <InternationalPlayersTable title="외국인 투수" players={stats.foreignPitchers} />
               <InternationalPlayersTable title="외국인 타자" players={stats.foreignBatters} />
               <InternationalPlayersTable title="아시아쿼터" players={stats.asiaQuota} showRole />
             </div>
-          </section>
-          <SalaryRanking id="salary-value-title" title="폼 가성비" ranking={stats.salaryValue} />
-          <SalaryRanking id="high-salary-low-form-title" title="아쉬운 선수들" ranking={stats.highSalaryLowForm} bySalary />
-          <section className="sheet-card other-card" aria-labelledby="ranking-title">
+          </section>}
+          {active === "salary-value-title" && <SalaryRanking key="salary-value-title" id="salary-value-title" title="폼 가성비" ranking={stats.salaryValue} />}
+          {active === "high-salary-low-form-title" && <SalaryRanking key="high-salary-low-form-title" id="high-salary-low-form-title" title="아쉬운 선수들" ranking={stats.highSalaryLowForm} bySalary />}
+          {active === "ranking-title" && <section className="sheet-card other-card" aria-labelledby="ranking-title">
             <div className="sheet-card-header"><div><p className="kicker">PLAYER RANKINGS</p><h2 id="ranking-title">전체 선수 폼 순위</h2></div></div>
-            <div className="other-table-scroll"><table className="other-table other-ranking-table">
-              <thead><tr><th scope="col">순위</th><th scope="col">타자명</th><th scope="col">소속팀</th><th scope="col">폼</th><th scope="col">변동량</th><th scope="col">투수명</th><th scope="col">소속팀</th><th scope="col">폼</th><th scope="col">변동량</th></tr></thead>
-              <tbody>{Array.from({ length: Math.max(Math.min(stats.batters.length, count), Math.min(stats.pitchers.length, count)) }, (_, index) => <tr key={index}>
-                <th scope="row">{index + 1}</th>
-                <td><OtherPlayerLink player={stats.batters[index]} /></td><td>{stats.batters[index]?.team ?? "—"}</td><td className={ratingBand(stats.batters[index]?.rating)}>{formatRating(stats.batters[index]?.rating)}</td><td><OtherDeltaWithTooltip player={stats.batters[index]} role="batter" /></td>
-                <td><OtherPlayerLink player={stats.pitchers[index]} /></td><td>{stats.pitchers[index]?.team ?? "—"}</td><td className={ratingBand(stats.pitchers[index]?.rating)}>{formatRating(stats.pitchers[index]?.rating)}</td><td><OtherDeltaWithTooltip player={stats.pitchers[index]} role="pitcher" /></td>
-              </tr>)}</tbody>
-            </table></div>
+            <div className="salary-value-grid">{[["batter", "타자", stats.batters], ["pitcher", "투수", stats.pitchers]].map(([role, label, players]) =>
+              <div key={role} className="other-table-scroll"><table className="other-table form-rank-table">
+                <caption>{label}</caption>
+                <thead><tr>{["순위", "선수", "소속팀", "폼", "변동량"].map((name) => <th key={name} scope="col">{name}</th>)}</tr></thead>
+                <tbody>{players.slice(0, count).map((player, index) => <tr key={player.playerId ?? index}>
+                  <td>{index + 1}</td><th scope="row"><OtherPlayerLink player={player} /></th><td>{player.team}</td>
+                  <td className={ratingBand(player.rating)}>{formatRating(player.rating)}</td><td><OtherDeltaWithTooltip player={player} role={role} /></td>
+                </tr>)}</tbody>
+              </table></div>
+            )}</div>
             <div className="other-more-row"><button type="button" onClick={() => setExpanded((value) => !value)}>{expanded ? "접기 · 상위 10명" : "더보기 · 상위 50명"}</button></div>
-          </section>
-          {!archived && <LineupComparison pools={lineupPools} asOf={payload?.ratings?.meta?.asOf} />}
+          </section>}
+          {active === "lineup-title" && <LineupComparison pools={lineupPools} asOf={payload?.ratings?.meta?.asOf} />}
         </>}
+          </div>
+        </div>
       </main>
       <SiteFooter status={payload?.ratings?.meta?.asOf ? `${payload.ratings.meta.asOf} 폼 기준` : undefined} />
     </div>
