@@ -1,0 +1,57 @@
+.fa-page { max-width: 950px; display: grid; gap: 14px; }
+.fa-heading { padding: 8px 2px 0; }
+.fa-heading h2 { font-size: 24px; }
+.fa-heading p, .fa-notes, .fa-rules p { color: var(--muted); font-size: 12px; line-height: 1.55; }
+.fa-heading p { margin-top: 5px; }
+.fa-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.fa-table th, .fa-table td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+.fa-table thead th { color: var(--muted); background: #f4f5f6; font-size: 11px; }
+.fa-table tr > :first-child { text-align: left; padding-left: 12px; }
+.fa-table tr > :nth-child(2), .fa-table tr > :nth-child(3) { text-align: center; }
+.fa-table small { display: block; color: var(--muted); font-size: 10px; font-weight: 400; }
+.fa-table a { color: var(--brown-dark); text-decoration: none; }
+.fa-table a:is(:hover, :focus-visible) { text-decoration: underline; }
+.fa-grade { display: inline-grid; place-items: center; width: 23px; height: 21px; border-radius: 4px; font-weight: 700; }
+.fa-grade-A { background: #e1effb; color: #19466a; }
+.fa-grade-B { background: #dfeee6; color: #235744; }
+.fa-grade-C { background: #f3ebdc; color: #6d4d20; }
+.fa-notes, .fa-rules { padding: 12px; }
+.fa-notes p + p, .fa-rules p { margin-top: 6px; }
+.fa-rules h3 { font-size: 16px; color: var(--brown-dark); }
+.fa-rules dl { margin: 10px 0; }
+.fa-rules dl > div { padding: 8px 0; border-top: 1px solid var(--line); }
+.fa-rules dt { font-size: 13px; font-weight: 700; }
+.fa-rules dd { margin: 4px 0 0 27px; font-size: 12px; }
+@media (max-width: 540px) {
+  .fa-page { gap: 10px; }
+  .fa-table { font-size: 12px; }
+  .fa-table th, .fa-table td { padding: 6px 3px; }
+  .fa-table tr > :first-child { padding-left: 6px; }
+  .fa-table tr > :last-child { padding-right: 6px; }
+  .fa-table thead th { font-size: 10px; }
+}
+
+.fa-check-date { margin-left: 8px; white-space: nowrap; }
+.fa-table .fa-group-heading th {
+  padding-block: 8px;
+  text-align: left;
+  background: #f2ede6;
+  color: var(--brown-dark);
+}
+.fa-group-heading span { margin-left: 4px; font-weight: 400; }
+.fa-contract-cell { background: #f4f8fa; }
+.fa-table thead .fa-contract-cell { background: #e9f1f4; }
+.fa-contract-start { border-left: 1px solid var(--line); }
+.fa-mobile-contract { display: none; }
+
+@media (max-width: 660px) {
+  .fa-contract-cell { display: none; }
+  .fa-mobile-contract { display: table-row; }
+  .fa-mobile-contract td { background: #edf4f7; padding: 6px; }
+  .fa-mobile-contract td > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 8px; font-size: 11px; }
+  .fa-mobile-contract td span { white-space: nowrap; }
+}
+
+@media (max-width: 380px) {
+  .fa-table thead th { max-width: 4em; }
+}

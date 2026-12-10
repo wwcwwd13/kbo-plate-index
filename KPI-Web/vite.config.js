@@ -38,6 +38,7 @@ export default defineConfig({
         resolve(process.cwd(), "compare/index.html"),
         resolve(process.cwd(), "diff/index.html"),
         resolve(process.cwd(), "other/index.html"),
+        resolve(process.cwd(), "fa/index.html"),
         resolve(process.cwd(), "about/index.html"),
         // Keep the old entrypoints available for existing bookmarks.
         resolve(process.cwd(), "player.html"),

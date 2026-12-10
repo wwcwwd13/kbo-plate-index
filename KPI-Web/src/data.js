@@ -15,7 +15,7 @@ export async function fetchRatingModels() {
 
 function isDirectoryPagePath() {
   const pathname = typeof window === "undefined" ? "/" : window.location.pathname;
-  return /\/(?:player|team|diff|compare|other)\/(?:index\.html)?$/.test(pathname);
+  return /\/(?:player|team|diff|compare|other|fa)\/(?:index\.html)?$/.test(pathname);
 }
 
 function staticDataPath(fileName) {

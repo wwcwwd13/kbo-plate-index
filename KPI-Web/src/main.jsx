@@ -8,6 +8,7 @@ import modelEffects from "./content/model-effects.json";
 import { buildLineupPools, buildOtherStats, internationalContractType, lineupWeightedRating, moveLineupBatter, rankTeamsByMetric, ratingOrder, SALARY_VALUE_BASE } from "./otherStats";
 import { ratingAxisScale, ratingBandAreas, visibleLineRatings } from "./ratingChartAxis";
 import { initialRatingLines } from "./initialRating";
+import FreeAgentPage from "./FreeAgentPage";
 import PlayerComparison from "./PlayerComparison";
 import aboutContent from "./content/about.json";
 import TeamMonthlyMovements from "./TeamMonthlyMovements";
@@ -23,7 +24,7 @@ function isPagePath(pageName) {
 }
 
 function siteRelativePrefix() {
-  return /\/(?:player|team|diff|compare|other|about)\/(?:index\.html)?$/.test(window.location.pathname) ? "../" : "./";
+  return /\/(?:player|team|diff|compare|other|about|fa)\/(?:index\.html)?$/.test(window.location.pathname) ? "../" : "./";
 }
 
 function homeHref() {
@@ -394,6 +395,7 @@ function PageHeader() {
   const isDiffPage = isPagePath("diff");
   const isComparePage = isPagePath("compare");
   const isOtherPage = isPagePath("other");
+  const isFaPage = isPagePath("fa");
   const isAboutPage = isPagePath("about");
   return (
     <header className="page-header">
@@ -406,12 +408,14 @@ function PageHeader() {
           <a className={isDiffPage ? "is-active" : ""} href={pageHref("diff")}>폼 변동</a>
           <a className={isComparePage ? "is-active" : ""} aria-current={isComparePage ? "page" : undefined} href={pageHref("compare")}>선수 비교</a>
           <a className={isOtherPage ? "is-active" : ""} href={pageHref("other")}>기타</a>
+          {selectedSeason() === "2026" && <a className={isFaPage ? "is-active" : ""} aria-current={isFaPage ? "page" : undefined} href={pageHref("fa")}>FA</a>}
           <a className={isAboutPage ? "is-active" : ""} href={pageHref("about")}>About</a>
         </nav>
         <label className="season-picker">
           <span>시즌</span>
           <select value={selectedSeason()} onChange={(event) => {
-            window.location.assign(seasonSwitchUrl(window.location.href, event.target.value));
+            const target = isFaPage && event.target.value !== "2026" ? new URL(homeHref(), window.location.href).href : window.location.href;
+            window.location.assign(seasonSwitchUrl(target, event.target.value));
           }}>
             <option value="2026">2026년</option>
             <option value="2027">2027년 (현재)</option>
@@ -3503,6 +3507,13 @@ function App() {
       <SiteFooter />
     </div>
   );
+  if (isPagePath("fa")) return selectedSeason() === "2026" ? (
+    <div className="page-shell">
+      <PageHeader />
+      <FreeAgentPage playerHref={playerPageHref} ratingBand={ratingBand} />
+      <SiteFooter />
+    </div>
+  ) : <HomePage />;
   if (isPagePath("other")) return <OtherPage />;
   if (isPagePath("about")) return <AboutPage />;
   return <HomePage />;

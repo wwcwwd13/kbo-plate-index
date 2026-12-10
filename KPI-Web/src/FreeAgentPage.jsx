@@ -1,0 +1,194 @@
+import { Fragment, useEffect, useState } from "react";
+import { fetchPlayerRatingHistories, fetchTeamRatings } from "./data";
+import { contractsCheckedOn, fa2027Contracts } from "./content/fa2027Contracts";
+import "./freeAgentPage.css";
+
+const APPROVAL_URL = "https://www.koreabaseball.com/MediaNews/Notice/View.aspx?bdSe=12243";
+const RULES_URL = "https://www.koreabaseball.com/MediaNews/Notice/View.aspx?bdSe=7923";
+const SALARY_URL = "https://www.namu.moe/w/KBO%20%EB%A6%AC%EA%B7%B8/%EC%97%AD%EB%8C%80%20FA/2027";
+
+// 2027 FA approval list. Salary is the 2026 annual salary in units of 10,000 won.
+const players = [
+  ["구자욱", "삼성", "외야수", "A", 50000, 62404, 1993],
+  ["원태인", "삼성", "투수", "A", 100000, 69446, 2000],
+  ["배정대", "KT", "외야수", "A", 26000, 64166, 1995],
+  ["김민혁", "KT", "외야수", "A", 29000, 64004, 1995],
+  ["홍창기", "LG", "외야수", "A", 52000, 66108, 1993],
+  ["박상원", "한화", "투수", "A", 26300, 67703, 1994],
+  ["오윤석", "KT", "내야수", "B", 13500, 64504, 1992],
+  ["김민수", "KT", "투수", "B", 20000, 65048, 1992],
+  ["한승혁", "KT", "투수", "B", 30000, 61666, 1993],
+  ["김태군", "KIA", "포수", "B", 60000, 78122, 1989],
+  ["박동원", "LG", "포수", "B", 50000, 79365, 1990],
+  ["정수빈", "두산", "외야수", "B", 60000, 79231, 1990],
+  ["박치국", "두산", "투수", "B", 18700, 67266, 1998],
+  ["최지훈", "SSG", "외야수", "B", 37000, 50854, 1997],
+  ["권희동", "NC", "외야수", "B", 25000, 63963, 1990],
+  ["최재훈", "한화", "포수", "B", 40000, 78288, 1989],
+  ["전병우", "삼성", "내야수", "C", 9000, 65586, 1992],
+  ["김상수", "KT", "내야수", "C", 40000, 79402, 1990],
+  ["김호령", "KIA", "외야수", "C", 25000, 65653, 1992],
+  ["양의지", "두산", "포수", "C", 420000, 76232, 1987],
+  ["문승원", "SSG", "투수", "C", 80000, 62869, 1989],
+  ["오태곤", "SSG", "내야수", "C", 50000, 60558, 1991]
+].map(([name, team, position, grade, salary, kboId, birthYear]) => ({
+  name, team, position, grade, salary, birthYear, contract: fa2027Contracts[kboId],
+  playerId: `player:kbo:${kboId}:${position === "투수" ? "pitcher" : "batter"}`
+}));
+
+// Keep each request below the comparison API's player limit.
+const historyBatches = [players.slice(0, 8), players.slice(8, 16), players.slice(16)];
+
+const rules = [
+  ["A", "구단 1~3위 및 리그 1~30위", "연봉 200% + 보호선수 20명 외 1명 또는 연봉 300%"],
+  ["B", "구단 4~10위 및 리그 31~60위", "연봉 100% + 보호선수 25명 외 1명 또는 연봉 200%"],
+  ["C", "구단 11위 이하 및 리그 61위 이하", "연봉 150%, 보상선수 없음"]
+];
+
+function score(value) {
+  return Number.isFinite(value) ? value.toFixed(1) : "—";
+}
+
+function formatSalary(value) {
+  value = Math.round(value);
+  const eok = Math.floor(value / 10000);
+  const man = value % 10000;
+  return [eok ? `${eok}억` : "", man ? `${man.toLocaleString("ko-KR")}만` : ""].filter(Boolean).join(" ");
+}
+
+function formatAnnualContract(value) {
+  // Truncate in units of 10,000 won before converting to eok for display.
+  const place = 10 ** Math.floor(Math.log10(value) - 1);
+  const truncated = Math.floor(value / place) * place;
+  return `${truncated / 10000}억`;
+}
+
+function valueScore(final, salary) {
+  if (!Number.isFinite(final)) return "—";
+  const value = (final - 50) / (salary / 10000);
+  const formatted = score(value);
+  return value >= 0.05 ? `+${formatted}` : formatted === "-0.0" ? "0.0" : formatted;
+}
+
+function byContractThenForm(a, b) {
+  if (a.contract && b.contract) {
+    return a.contract.date.localeCompare(b.contract.date) || a.name.localeCompare(b.name, "ko");
+  }
+  if (a.contract || b.contract) return a.contract ? -1 : 1;
+  return (b.final ?? -Infinity) - (a.final ?? -Infinity) || a.name.localeCompare(b.name, "ko");
+}
+
+function ContractDate({ contract }) {
+  return <a href={contract.source} aria-label={`${contract.date} ${contract.team} 공식 발표`}>
+    <time dateTime={contract.date}>{contract.date.slice(5).replace("-", "/")}</time>
+  </a>;
+}
+
+export default function FreeAgentPage({ playerHref, ratingBand }) {
+  const [ratings, setRatings] = useState(null);
+  const [peaks, setPeaks] = useState(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetchTeamRatings("2026").then(({ sections }) => {
+      if (!active) return;
+      const entries = sections.flatMap(({ teams }) => teams.flatMap(({ batters, pitchers }) => [...batters, ...pitchers]));
+      setRatings(new Map(entries.map((player) => [player.playerId, player])));
+    }).catch(() => { if (active) setFailed(true); });
+    Promise.allSettled(historyBatches.map((batch) => fetchPlayerRatingHistories(batch.map(({ playerId }) => playerId)))).then((results) => {
+      if (!active) return;
+      if (results.some((result) => result.status === "rejected")) setFailed(true);
+      const histories = results.flatMap((result) => result.status === "fulfilled" ? result.value.histories : []);
+      setPeaks(new Map(histories.map(({ playerId, points }) => {
+        const scores = points.map(({ rating }) => rating).filter(Number.isFinite);
+        return [playerId, scores.length ? Math.max(...scores) : null];
+      })));
+    });
+    return () => { active = false; };
+  }, []);
+
+  const rows = players.map((player) => ({
+    ...player, final: ratings?.get(player.playerId)?.rating
+  })).sort(byContractThenForm);
+  const signedCount = Object.keys(fa2027Contracts).length;
+
+  return (
+    <main className="page-content fa-page">
+      <div className="fa-heading">
+        <h2>2027 FA</h2>
+        <p>승인 {players.length}명 · 계약 발표 {signedCount}명 · 발표 전 {players.length - signedCount}명</p>
+        <p>계약 발표일순 · 발표 전 선수는 종료 폼순 <span className="fa-check-date">{contractsCheckedOn} 확인</span></p>
+      </div>
+      <section className="sheet-card" aria-label="FA 승인 선수 목록">
+        <table className="fa-table">
+          <thead><tr>
+            <th scope="col">선수</th><th scope="col">포지션</th><th scope="col">등급</th>
+            <th scope="col">종료 폼</th><th scope="col">최고 폼</th><th scope="col">기존 연봉</th><th scope="col">기존 가성비</th>
+            <th scope="col" className="fa-contract-cell fa-contract-start">계약일</th>
+            <th scope="col" className="fa-contract-cell">계약 후 연봉</th>
+            <th scope="col" className="fa-contract-cell">새 가성비</th>
+          </tr></thead>
+          {[rows.slice(0, signedCount), rows.slice(signedCount)].map((group, index) => <tbody key={index}>
+            <tr className="fa-group-heading"><th colSpan="10" scope="rowgroup">{index === 0 ? "계약 발표" : "계약 발표 전"} <span>{group.length}명</span></th></tr>
+            {group.map((player) => {
+            const record = ratings?.get(player.playerId);
+            const { final, contract } = player;
+            const peak = record?.peakRating ?? peaks?.get(player.playerId);
+            const annualSalary = contract && contract.contractTotal / contract.years;
+            return (
+              <Fragment key={player.playerId}>
+              <tr className="fa-player-row">
+                <th scope="row">
+                  <a href={playerHref(player)}>{player.name}</a>
+                  <small>{contract && player.team !== contract.team ? `${player.team} → ${contract.team}` : player.team}</small>
+                </th>
+                <td>{player.position}
+                  {record?.pitcherUsage?.isStarter && <small aria-label="선발투수">[선]</small>}
+                  {record?.pitcherUsage?.isCloser && <small aria-label="마무리투수">[마]</small>}
+                </td>
+                <td><span className={`fa-grade fa-grade-${player.grade}`}>{player.grade}</span><small>{2026 - player.birthYear}세</small></td>
+                <td className={Number.isFinite(final) ? ratingBand(final) : ""}>{score(final)}</td>
+                <td className={Number.isFinite(peak) ? ratingBand(peak) : ""}>{score(peak)}</td>
+                <td>{formatSalary(player.salary)}</td>
+                <td>{valueScore(final, player.salary)}</td>
+                <td className="fa-contract-cell fa-contract-start">{contract ? <ContractDate contract={contract} /> : "—"}</td>
+                <td className="fa-contract-cell">{contract ? <>{formatAnnualContract(annualSalary)}<small>{contract.term}</small></> : "—"}</td>
+                <td className="fa-contract-cell">{contract ? valueScore(final, annualSalary) : "—"}</td>
+              </tr>
+              {contract && <tr className="fa-mobile-contract">
+                <td colSpan="10">
+                  <div>
+                    <span>계약일 <ContractDate contract={contract} /></span>
+                    <span>계약 후 연봉 <strong>{formatAnnualContract(annualSalary)}</strong> ({contract.term})</span>
+                    <span>새 가성비 <strong>{valueScore(final, annualSalary)}</strong></span>
+                  </div>
+                </td>
+              </tr>}
+              </Fragment>
+            );
+          })}</tbody>)}
+        </table>
+        <div className="fa-notes">
+          {failed ? <p role="status">일부 폼 기록을 불러오지 못했습니다.</p> : (!ratings || !peaks) && <p role="status">2026 시즌 폼을 불러오는 중입니다.</p>}
+          <p>가성비 = (2026 시즌 종료 폼 − 50) ÷ 연봉(억 원). 최고 폼은 출전일 종료 폼 중 최고값입니다.</p>
+          <p>계약 후 연봉은 발표 총액(계약금·옵션 포함) ÷ 계약연수입니다. 선택 연도도 포함합니다. 표시는 유효숫자 두 자리 아래를 버리고, 가성비는 버리기 전 금액으로 계산합니다. 나이는 2026년 말 기준입니다.</p>
+          <p><a href={APPROVAL_URL}>KBO 승인 명단</a> · <a href={SALARY_URL}>2026년 연봉 자료</a></p>
+        </div>
+      </section>
+      <section className="sheet-card fa-rules" aria-labelledby="fa-rules-title">
+        <h3 id="fa-rules-title">FA 등급과 타 구단 영입 보상</h3>
+        <p>신규 FA의 등급은 기존 FA 계약 선수를 제외하고 최근 3년간 평균 연봉과 옵션을 합산한 순위로 정합니다. 보상 비율은 직전 시즌 연봉 기준이며, 선택지가 있으면 원소속 구단이 고릅니다.</p>
+        <dl>{rules.map(([grade, condition, compensation]) => (
+          <div key={grade}>
+            <dt><span className={`fa-grade fa-grade-${grade}`}>{grade}</span> {condition}</dt>
+            <dd>{compensation}</dd>
+          </div>
+        ))}</dl>
+        <p>만 35세 이상 신규 FA와 세 번째 이상 FA는 C등급 보상을 적용합니다. 두 번째 FA는 B등급 보상이 기본이며, 첫 FA가 C등급이면 C등급 보상을 유지합니다.</p>
+        <p>2027 FA는 구단당 다른 구단 FA를 최대 3명까지 영입할 수 있습니다.</p>
+        <p><a href={RULES_URL}>KBO 등급별 보상 안내</a></p>
+      </section>
+    </main>
+  );
+}
