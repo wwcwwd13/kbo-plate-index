@@ -12,7 +12,9 @@ import FreeAgentPage from "./FreeAgentPage";
 import PlayerComparison from "./PlayerComparison";
 import aboutContent from "./content/about.json";
 import TeamMonthlyMovements from "./TeamMonthlyMovements";
+import { comparisonRoster } from "./playerComparisonData";
 import "../styles.css";
+import "./layout.css";
 
 const DEFAULT_PLAYER_ID = "player:demo:noname:batter";
 
@@ -158,6 +160,21 @@ function MatrixScroller({ children, className = "" }) {
   return (
     <div
       ref={dragScroll.containerRef}
+      onMouseOver={event => {
+        const cell = event.target.closest("td");
+        const table = event.currentTarget;
+        let index = 0;
+        for (let td = cell?.previousElementSibling; td; td = td.previousElementSibling) index += td.colSpan;
+        const club = cell ? Math.floor(index / 4) : -1;
+        if (table.dataset.club === String(club)) return;
+        table.dataset.club = String(club);
+        table.querySelectorAll(".team-row").forEach(row => {
+          row.querySelector(".focus-team")?.classList.remove("focus-team");
+          row.cells[club]?.classList.add("focus-team");
+        });
+      }}
+      onMouseLeave={event => { delete event.currentTarget.dataset.club;
+        event.currentTarget.querySelectorAll(".focus-team").forEach(el => el.classList.remove("focus-team")); }}
       className={classes}
       onPointerDown={dragScroll.handlePointerDown}
       onPointerMove={dragScroll.handlePointerMove}
@@ -391,6 +408,39 @@ function Delta({ value, precision = 1 }) {
   return <span className={deltaClass(number)}>{sign}{number.toFixed(precision)}</span>;
 }
 
+function PlayerSearch() {
+  const [query, setQuery] = useState("");
+  const [players, setPlayers] = useState(null);
+  const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const name = query.trim();
+  useEffect(() => {
+    if (!open || players) return;
+    let active = true;
+    setFailed(false);
+    fetchTeamRatings().then(({ sections }) => {
+      if (active) setPlayers(comparisonRoster(sections, ratingTeamKey));
+    }).catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [open, players]);
+  const results = players?.filter(p => p.name.includes(name)) ?? [];
+  return <div className="player-search" onBlur={e => {
+    if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+  }} onKeyDown={e => {
+    if (e.key === "Escape") setOpen(false);
+    if (e.key === "Enter" && e.target.tagName === "INPUT" && name && results.length === 1)
+      window.location.assign(playerPageHref(results[0]));
+  }}>
+    <input type="search" aria-label="선수 이름 검색" placeholder="선수 이름 검색" value={query}
+      onFocus={() => setOpen(true)} onChange={e => { setQuery(e.target.value); setOpen(true); }} />
+    {open && name && <div className="search-list">
+      {results.length ? results.map(p => <a key={p.playerId} href={playerPageHref(p)}>
+        <b>{p.name}</b><span>{p.detail}</span></a>) :
+        <p role="status">{failed ? "검색할 수 없습니다." : players ? "일치하는 선수가 없습니다." : "명단 불러오는 중…"}</p>}
+    </div>}
+  </div>;
+}
+
 function PageHeader() {
   const isDiffPage = isPagePath("diff");
   const isComparePage = isPagePath("compare");
@@ -407,10 +457,11 @@ function PageHeader() {
         <nav className="top-nav" aria-label="주요 메뉴">
           <a className={isDiffPage ? "is-active" : ""} href={pageHref("diff")}>폼 변동</a>
           <a className={isComparePage ? "is-active" : ""} aria-current={isComparePage ? "page" : undefined} href={pageHref("compare")}>선수 비교</a>
-          <a className={isOtherPage ? "is-active" : ""} href={pageHref("other")}>기타</a>
+          <a className={isOtherPage ? "is-active" : ""} href={pageHref("other")}>순위·통계</a>
           {selectedSeason() === "2026" && <a className={isFaPage ? "is-active" : ""} aria-current={isFaPage ? "page" : undefined} href={pageHref("fa")}>FA</a>}
-          <a className={isAboutPage ? "is-active" : ""} href={pageHref("about")}>About</a>
+          <a className={isAboutPage ? "is-active" : ""} href={pageHref("about")} title="오늘의 폼 소개" aria-label="오늘의 폼 소개">ⓘ</a>
         </nav>
+        <PlayerSearch />
         <label className="season-picker">
           <span>시즌</span>
           <select value={selectedSeason()} onChange={(event) => {
@@ -438,7 +489,7 @@ function SiteFooter({ status }) {
 }
 
 function LoadingState({ children }) {
-  return <div className="loading-state">{children}</div>;
+  return <div className="loading-state" role="status">{children}<div className="loading-grid" aria-hidden="true" /></div>;
 }
 
 function LoadError({ children }) {
@@ -699,6 +750,11 @@ function CombinedTeamRatingTable({ sections, teamOrder, archived = false }) {
   if (!teams.length) return null;
 
   return (
+    <>
+    <nav className="view-tabs" aria-label="선수단 바로가기">
+      {orderedSections.map(({ league }, i) => <button key={league} onClick={() =>
+        document.getElementById("roster-" + i)?.scrollIntoView({ block: "start" })}>{sectionDisplayName(league)}</button>)}
+    </nav>
     <MatrixScroller className="team-rating-matrix-scroller">
       <table className="rating-matrix" aria-label="구단별 폼">
         <colgroup>
@@ -712,7 +768,7 @@ function CombinedTeamRatingTable({ sections, teamOrder, archived = false }) {
           ))}
         </colgroup>
         <tbody>
-          {orderedSections.map((section) => {
+          {orderedSections.map((section, sectionIndex) => {
             const sectionTeams = sortedRatingTeams(section.teams);
             const sectionTeamMap = new Map(sectionTeams.map((team) => [ratingTeamKey(team.team), team]));
             const rowTeams = teams.map((team) => sectionTeamMap.get(team.key) ?? {
@@ -730,7 +786,7 @@ function CombinedTeamRatingTable({ sections, teamOrder, archived = false }) {
 
             return (
               <Fragment key={`rating-section-${section.league}`}>
-                <tr className={`rating-section-row ${paletteClass}`}>
+                <tr id={"roster-" + sectionIndex} className={`rating-section-row ${paletteClass}`}>
                   <th colSpan={columnCount} scope="rowgroup">
                     <span className="rating-section-label">{sectionLabel}</span>
                   </th>
@@ -790,7 +846,7 @@ function CombinedTeamRatingTable({ sections, teamOrder, archived = false }) {
           })}
         </tbody>
       </table>
-    </MatrixScroller>
+    </MatrixScroller></>
   );
 }
 
@@ -1066,6 +1122,13 @@ function MonthlyDiffRankings() {
 }
 
 function DiffPage() {
+  const [view, setView] = useState("당일 변동");
+  useEffect(() => {
+    const media = matchMedia("(max-width: 700px)");
+    const update = () => { if (media.matches) setView(v => v === "전체표" ? "당일 변동" : v); };
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   const [dates, setDates] = useState([]);
   const [datesLoaded, setDatesLoaded] = useState(false);
   const [selectedDate, setSelectedDate] = useState("");
@@ -1113,6 +1176,14 @@ function DiffPage() {
   }, [selectedDate, loadDay]);
 
   const sections = data?.sections ?? [];
+  const ordered = dates.map(d => d.date).sort();
+  const index = ordered.indexOf(selectedDate);
+  function changeDate(date) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("date", date);
+    window.history.replaceState(null, "", url);
+    setSelectedDate(date);
+  }
   const hasDailyTable = !error && sections.length > 0;
   const dailyPlayers = useMemo(() => (data?.sections ?? []).flatMap((section) => (section.teams ?? []).flatMap((team) =>
     [["batter", team.batters], ["pitcher", team.pitchers]].flatMap(([role, players]) => (players ?? []).map((player) => ({
@@ -1126,22 +1197,24 @@ function DiffPage() {
         <section className="sheet-card" aria-labelledby="diff-title">
           <div className="diff-toolbar">
             <h2 id="diff-title">오늘의 폼 변동</h2>
-            <label className="diff-date-control">
+            <nav className="view-tabs diff-tabs">{["당일 변동", "최근 30일", "전체표"].map(label =>
+              <button key={label} aria-pressed={view === label} onClick={() => setView(label)}>{label}</button>)}</nav>
+            {view !== "최근 30일" && <div className="day-picker">
+              <button aria-label="이전 경기일" disabled={index <= 0} onClick={() => changeDate(ordered[index - 1])}>‹</button>
+              <label className="diff-date-control">
               <span>경기일</span>
-              <select value={selectedDate} onChange={(event) => {
-                const url = new URL(window.location.href);
-                url.searchParams.set("date", event.target.value);
-                window.history.replaceState(null, "", url);
-                setSelectedDate(event.target.value);
-              }} disabled={!dates.length}>
+              <select value={selectedDate} onChange={event => changeDate(event.target.value)} disabled={!dates.length}>
                 {!dates.length ? <option value="">{datesLoaded ? "경기일 없음" : "날짜를 불러오는 중"}</option> : dates.map((option) => (
                   <option key={option.date} value={option.date}>
                     {formatDateWithWeekday(option.date)} · {option.gameCount}경기
                   </option>
                 ))}
               </select>
-            </label>
+              </label>
+              <button aria-label="다음 경기일" disabled={index < 0 || index === ordered.length - 1} onClick={() => changeDate(ordered[index + 1])}>›</button>
+            </div>}
           </div>
+          {view !== "최근 30일" && (!hasDailyTable || view === "전체표") && <>
           <div className={hasDailyTable ? "rating-sections diff-full-table" : "rating-sections"} aria-busy={!data && !error && (!datesLoaded || dates.length > 0)}>
             {error ? <LoadError>변동표 API와 데이터베이스 연결을 확인해 주세요.</LoadError>
               : datesLoaded && !dates.length ? <EmptyDataState title="이 시즌의 경기 기록이 없습니다." />
@@ -1159,9 +1232,10 @@ function DiffPage() {
               <span className="diff-legend-delta is-down">- 하락</span>
             </div>
           ) : null}
+          </>}
         </section>
-        {hasDailyTable ? <DiffMovementRankings players={dailyPlayers} /> : null}
-        <MonthlyDiffRankings />
+        {view === "당일 변동" && hasDailyTable ? <DiffMovementRankings players={dailyPlayers} /> : null}
+        {view === "최근 30일" && <MonthlyDiffRankings />}
       </main>
       <SiteFooter status={meta?.date ? `${meta.date} 기준` : datesLoaded && !dates.length ? undefined : "기준일 확인 중"} />
     </div>
@@ -1182,6 +1256,42 @@ function HomeTeamPicker({ teams }) {
       </li>
     ))}</ul>
   </section>;
+}
+
+function MobileLeaders({ data, error }) {
+  const [daily, setDaily] = useState(null);
+  useEffect(() => {
+    let active = true;
+    fetchRatingDiff().then(result => { if (active) setDaily(result); })
+      .catch(() => { if (active) setDaily({ error: true }); });
+    return () => { active = false; };
+  }, []);
+  const roster = comparisonRoster(data?.sections, ratingTeamKey).filter(p => !p.released && Number.isFinite(p.rating));
+  const movers = comparisonRoster(daily?.sections, ratingTeamKey);
+  function list(title, rows, delta = false) {
+    return <section className="sheet-card"><h3>{title} TOP 5</h3>
+      {rows.slice(0, 5).map((p, i) => <a key={p.playerId} href={playerPageHref(p)}>
+        <small>{i + 1}</small><TeamEmblem team={p.team} /><span>{p.name}</span>
+        {delta ? <b className={p.ratingDelta > 0 ? "gain" : "loss"}>{signed(p.ratingDelta)}</b>
+          : <b className={ratingBand(p.rating)}>{formatRating(p.rating)}</b>}
+      </a>)}
+      {!rows.length && <p>기록 없음</p>}
+    </section>;
+  }
+  return <>
+    {daily?.error ? <p>변동 기록을 불러오지 못했습니다.</p> : daily?.meta?.date && <>
+      <a className="leader-heading" href={pageHref("diff")}>최근 경기일 · {daily.meta.date} 〉</a>
+      <div className="leader-grid">
+        {list("상승", movers.filter(p => p.ratingDelta > 0).sort((a,b) => b.ratingDelta - a.ratingDelta), true)}
+        {list("하락", movers.filter(p => p.ratingDelta < 0).sort((a,b) => a.ratingDelta - b.ratingDelta), true)}
+      </div></>}
+    {error ? <p>폼 순위를 불러오지 못했습니다.</p> : !data ? <LoadingState>순위 불러오는 중…</LoadingState>
+      : roster.length > 0 && <>
+        <a className="leader-heading" href={pageHref("other") + "#ranking-title"}>선수 폼 순위 〉</a>
+        <div className="leader-grid">{["타자","투수"].map(role =>
+          <Fragment key={role}>{list(role, roster.filter(p => p.role === role))}</Fragment>)}</div>
+      </>}
+  </>;
 }
 
 function HomePage() {
@@ -1211,21 +1321,21 @@ function HomePage() {
   }, [is2027]);
 
   useEffect(() => {
-    if (isMobile || !hasSeasonApi) return;
+    if (!hasSeasonApi) return;
     let cancelled = false;
     setError(null);
     fetchTeamRatings()
       .then((nextData) => { if (!cancelled) setData(nextData); })
       .catch((nextError) => { if (!cancelled) setError(nextError); });
     return () => { cancelled = true; };
-  }, [isMobile, hasSeasonApi]);
+  }, [hasSeasonApi]);
 
   const teamOrder = standings && new Map(standings.map(({ team, rank }) => [ratingTeamKey(team), rank]));
   const mobileTeams = standings ? standings.map(({ team }) => ratingTeamKey(team)) : TEAM_ORDER_2025;
   if (isMobile) return (
     <div className="page-shell">
       <PageHeader />
-      <main className="page-content"><HomeTeamPicker teams={mobileTeams} /></main>
+      <main className="page-content"><HomeTeamPicker teams={mobileTeams} />{hasSeasonApi && <MobileLeaders data={data} error={error} />}</main>
       <SiteFooter status={!hasSeasonApi ? "2027 시즌 준비 중" : undefined} />
     </div>
   );
@@ -1243,14 +1353,6 @@ function HomePage() {
       <PageHeader />
       <main className="page-content">
         <section className="sheet-card" aria-label="구단별 폼">
-          <div className="rating-sections">
-            {standingsError ? <LoadError>2026년 최종 순위를 불러오지 못했습니다.</LoadError>
-              : is2027 && !standings ? <LoadingState>2026년 최종 순위를 불러오는 중입니다.</LoadingState>
-              : showEmptySeasonTable ? <CombinedTeamRatingTable sections={visibleSections} teamOrder={teamOrder} />
-              : isUnavailable ? <EmptyDataState>백엔드 API가 연결되면 이 영역에 구단별 표가 표시됩니다.</EmptyDataState>
-              : data ? <CombinedTeamRatingTable sections={sections} teamOrder={teamOrder} archived={!is2027} />
-              : <LoadingState>전체 선수 데이터를 불러오는 중입니다.</LoadingState>}
-          </div>
           {visibleSections.length > 0 && !standingsError && (!is2027 || standings) ? (
             <div className="legend team-rating-legend" aria-label="폼 색상 기준">
               <span className="legend-item"><i className="legend-swatch band-high" />80 이상</span>
@@ -1264,6 +1366,14 @@ function HomePage() {
               <span className="legend-item"><span className="legend-name-sample">회색</span><span>출전수 적음</span></span>
             </div>
           ) : null}
+          <div className="rating-sections">
+            {standingsError ? <LoadError>2026년 최종 순위를 불러오지 못했습니다.</LoadError>
+              : is2027 && !standings ? <LoadingState>2026년 최종 순위를 불러오는 중입니다.</LoadingState>
+              : showEmptySeasonTable ? <CombinedTeamRatingTable sections={visibleSections} teamOrder={teamOrder} />
+              : isUnavailable ? <EmptyDataState>백엔드 API가 연결되면 이 영역에 구단별 표가 표시됩니다.</EmptyDataState>
+              : data ? <CombinedTeamRatingTable sections={sections} teamOrder={teamOrder} archived={!is2027} />
+              : <LoadingState>전체 선수 데이터를 불러오는 중입니다.</LoadingState>}
+          </div>
         </section>
       </main>
       <SiteFooter status={data?.meta?.modelVersion === OPENING_PREVIEW_MODEL ? "2026 시즌 종료 상태를 이어받은 임시 데이터"
@@ -1967,7 +2077,7 @@ function OtherPage() {
       <PageHeader />
       <main className="page-content other-page-content">
         <div className="other-page-heading">
-          <h2>기타 통계</h2>
+          <h2>순위·통계</h2>
           <span>{selectedSeason()} 시즌</span>
         </div>
         <div className="other-workspace">
@@ -3458,6 +3568,45 @@ function RosterHistory({ player }) {
   );
 }
 
+function signed(value) {
+  return Number.isFinite(value) ? (value > 0 ? "+" : "") + value.toFixed(1) : "—";
+}
+
+function PlayerMetrics({ ratings }) {
+  const latest = ratings.at(-1);
+  if (!latest || latest.modelVersion === OPENING_PREVIEW_MODEL) return null;
+  const season = ratings.filter(r => r.modelVersion !== OPENING_PREVIEW_MODEL);
+  const values = season.map(r => r.rating);
+  const cutoff = Date.parse(latest.date) - 30 * 86400000;
+  const base = ratings.findLast(r => Date.parse(r.date) <= cutoff);
+  return <dl className="metrics">
+    <div><dt>시즌 첫 기록</dt><dd>{formatRating(values[0])}</dd></div>
+    <div><dt>시즌 최고</dt><dd>{formatRating(Math.max(...values))}</dd></div>
+    <div><dt>시즌 최저</dt><dd>{formatRating(Math.min(...values))}</dd></div>
+    <div title="마지막 기록일과 30일 전의 폼 차이"><dt>최근 30일</dt><dd>{signed(latest.rating - base?.rating)}</dd></div>
+  </dl>;
+}
+
+function OpponentSummary({ ratings, player }) {
+  const groups = new Map();
+  for (const game of buildGameEntries(ratings, sortAppearances(player), player)) {
+    if (!game.opponentDisplay || game.opponentDisplay === "—") continue;
+    const label = game.opponentDisplay;
+    const row = groups.get(label) ?? { games: 0, delta: 0, complete: true };
+    row.games++;
+    const delta = game.ratingDelta ?? (game.appearances.length && game.appearances.every(a => appearanceDelta(a) !== null) ? 0 : null);
+    if (Number.isFinite(delta)) row.delta += delta;
+    else row.complete = false;
+    groups.set(label, row);
+  }
+  if (!groups.size) return null;
+  return <PlayerRecordDisclosure title="상대 구단별 기록" note="경기 수 · 폼 변동 합계">
+    <table className="other-table"><thead><tr><th>상대</th><th>경기</th><th>폼 변동</th></tr></thead>
+      <tbody>{[...groups].sort((a,b) => b[1].games - a[1].games).map(([name, row]) =>
+        <tr key={name}><th>{name}</th><td>{row.games}</td><td>{row.complete ? signed(row.delta) : "—"}</td></tr>)}</tbody>
+    </table></PlayerRecordDisclosure>;
+}
+
 function PlayerPage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -3484,9 +3633,11 @@ function PlayerPage() {
         {error ? <LoadError>data/player_detail.json 파일과 데이터 접근 경로를 확인해 주세요.</LoadError> : player ? (
           <>
             <PlayerProfile player={player} ratings={ratings} />
+            <PlayerMetrics ratings={ratings} />
             <PlayerRatingChart ratings={ratings} player={player} />
-            <RosterHistory player={player} />
             <RatingHistory ratings={ratings} player={player} />
+            <OpponentSummary ratings={ratings} player={player} />
+            <RosterHistory player={player} />
             <PlateAppearances player={player} />
           </>
         ) : data ? <EmptyDataState title="이 시즌의 선수 기록이 없습니다." /> : <LoadingState>선수 데이터를 불러오는 중입니다.</LoadingState>}
@@ -3510,7 +3661,7 @@ function App() {
   if (isPagePath("fa")) return selectedSeason() === "2026" ? (
     <div className="page-shell">
       <PageHeader />
-      <FreeAgentPage playerHref={playerPageHref} ratingBand={ratingBand} />
+      <FreeAgentPage TeamEmblem={TeamEmblem} playerHref={playerPageHref} ratingBand={ratingBand} />
       <SiteFooter />
     </div>
   ) : <HomePage />;

@@ -84,7 +84,17 @@ function ContractDate({ contract }) {
   </a>;
 }
 
-export default function FreeAgentPage({ playerHref, ratingBand }) {
+const columns = ["선수", "포지션", "등급", "종료 폼", "최고 폼", "기존 연봉", "기존 가성비", "계약일", "총액", "연평균", "증감", "새 가성비"];
+
+function difference(amount) {
+  return (amount > 0 ? "+" : "") + Number((amount / 10000).toFixed(2)) + "억";
+}
+
+export default function FreeAgentPage({ TeamEmblem, playerHref, ratingBand }) {
+  const [sort, setSort] = useState(null);
+  function changeSort(index) {
+    setSort(current => ({ index, direction: current?.index === index ? -current.direction : index <= 2 || index === 7 ? 1 : -1 }));
+  }
   const [ratings, setRatings] = useState(null);
   const [peaks, setPeaks] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -108,40 +118,54 @@ export default function FreeAgentPage({ playerHref, ratingBand }) {
     return () => { active = false; };
   }, []);
 
-  const rows = players.map((player) => ({
-    ...player, final: ratings?.get(player.playerId)?.rating
-  })).sort(byContractThenForm);
-  const signedCount = Object.keys(fa2027Contracts).length;
+  const rows = players.map(player => {
+    const { name, position, grade, salary, contract, playerId } = player;
+    const record = ratings?.get(playerId);
+    const final = record?.rating;
+    const peak = record?.peakRating ?? peaks?.get(playerId);
+    const annualSalary = contract && contract.contractTotal / contract.years;
+    const value = cost => cost && Number.isFinite(final) ? (final - 50) / cost : null;
+    const delta = contract && annualSalary - salary;
+    return { ...player, record, final, peak, annualSalary, delta,
+      keys: [name, position, grade, final, peak, salary, value(salary), contract?.date,
+        contract?.contractTotal, annualSalary, delta, value(annualSalary)] };
+  }).sort((a, b) => {
+    if (!sort || Boolean(a.contract) !== Boolean(b.contract)) return byContractThenForm(a, b);
+    const x = a.keys[sort.index], y = b.keys[sort.index];
+    if (x == null || y == null) return x == null && y == null ? byContractThenForm(a,b) : x == null ? 1 : -1;
+    return (typeof x === "string" ? x.localeCompare(y, "ko") : x - y) * sort.direction || byContractThenForm(a,b);
+  });
+  const signedCount = rows.filter(p => p.contract).length;
+  const moves = rows.filter(p => p.contract && p.team !== p.contract.team).length;
 
   return (
     <main className="page-content fa-page">
       <div className="fa-heading">
         <h2>2027 FA</h2>
-        <p>승인 {players.length}명 · 계약 발표 {signedCount}명 · 발표 전 {players.length - signedCount}명</p>
-        <p>계약 발표일순 · 발표 전 선수는 종료 폼순 <span className="fa-check-date">{contractsCheckedOn} 확인</span></p>
+        <dl className="metrics">{[["FA 승인", players.length], ["계약 완료", signedCount], ["발표 전", players.length - signedCount], ["이적", moves]].map(([label,count]) =>
+          <div key={label}><dt>{label}</dt><dd>{count}명</dd></div>)}</dl>
+        <p>{sort ? <button onClick={() => setSort(null)}>기본 정렬 복원</button> : "계약 발표일순 · 발표 전 선수는 종료 폼순"} <span className="fa-check-date">{contractsCheckedOn} 확인</span></p>
+        <div className="fa-mobile-sort">계약 정보 정렬 {columns.slice(7).map((label,i) =>
+          <button key={label} onClick={() => changeSort(i+7)}>{label}{sort?.index === i+7 && (sort.direction > 0 ? "↑" : "↓")}</button>)}</div>
       </div>
       <section className="sheet-card" aria-label="FA 승인 선수 목록">
         <table className="fa-table">
-          <thead><tr>
-            <th scope="col">선수</th><th scope="col">포지션</th><th scope="col">등급</th>
-            <th scope="col">종료 폼</th><th scope="col">최고 폼</th><th scope="col">기존 연봉</th><th scope="col">기존 가성비</th>
-            <th scope="col" className="fa-contract-cell fa-contract-start">계약일</th>
-            <th scope="col" className="fa-contract-cell">계약 후 연봉</th>
-            <th scope="col" className="fa-contract-cell">새 가성비</th>
-          </tr></thead>
+          <thead><tr>{columns.map((label,i) =>
+            <th key={label} scope="col" className={i >= 7 ? "fa-contract-cell" : ""}
+              aria-sort={sort?.index === i ? sort.direction > 0 ? "ascending" : "descending" : undefined}>
+              <button onClick={() => changeSort(i)}>{label}{sort?.index === i && (sort.direction > 0 ? "↑" : "↓")}</button>
+            </th>)}</tr></thead>
           {[rows.slice(0, signedCount), rows.slice(signedCount)].map((group, index) => <tbody key={index}>
-            <tr className="fa-group-heading"><th colSpan="10" scope="rowgroup">{index === 0 ? "계약 발표" : "계약 발표 전"} <span>{group.length}명</span></th></tr>
+            <tr className="fa-group-heading"><th colSpan={columns.length} scope="rowgroup">{index === 0 ? "계약 발표" : "계약 발표 전"} <span>{group.length}명</span></th></tr>
             {group.map((player) => {
-            const record = ratings?.get(player.playerId);
-            const { final, contract } = player;
-            const peak = record?.peakRating ?? peaks?.get(player.playerId);
-            const annualSalary = contract && contract.contractTotal / contract.years;
+            const { record, final, peak, contract, annualSalary, delta } = player;
             return (
               <Fragment key={player.playerId}>
               <tr className="fa-player-row">
                 <th scope="row">
                   <a href={playerHref(player)}>{player.name}</a>
-                  <small>{contract && player.team !== contract.team ? `${player.team} → ${contract.team}` : player.team}</small>
+                  <small>{contract && player.team !== contract.team ? <>
+                    <TeamEmblem team={player.team} />{player.team} → <TeamEmblem team={contract.team} />{contract.team}</> : player.team}</small>
                 </th>
                 <td>{player.position}
                   {record?.pitcherUsage?.isStarter && <small aria-label="선발투수">[선]</small>}
@@ -153,14 +177,18 @@ export default function FreeAgentPage({ playerHref, ratingBand }) {
                 <td>{formatSalary(player.salary)}</td>
                 <td>{valueScore(final, player.salary)}</td>
                 <td className="fa-contract-cell fa-contract-start">{contract ? <ContractDate contract={contract} /> : "—"}</td>
+                <td className="fa-contract-cell">{contract ? formatSalary(contract.contractTotal) : "—"}</td>
                 <td className="fa-contract-cell">{contract ? <>{formatAnnualContract(annualSalary)}<small>{contract.term}</small></> : "—"}</td>
+                <td className="fa-contract-cell">{contract ? difference(delta) : "—"}</td>
                 <td className="fa-contract-cell">{contract ? valueScore(final, annualSalary) : "—"}</td>
               </tr>
               {contract && <tr className="fa-mobile-contract">
-                <td colSpan="10">
+                <td colSpan={columns.length}>
                   <div>
                     <span>계약일 <ContractDate contract={contract} /></span>
-                    <span>계약 후 연봉 <strong>{formatAnnualContract(annualSalary)}</strong> ({contract.term})</span>
+                    <span>총액 {formatSalary(contract.contractTotal)}</span>
+                    <span>연평균 <strong>{formatAnnualContract(annualSalary)}</strong> ({contract.term})</span>
+                    <span>증감 {difference(delta)}</span>
                     <span>새 가성비 <strong>{valueScore(final, annualSalary)}</strong></span>
                   </div>
                 </td>
@@ -169,12 +197,12 @@ export default function FreeAgentPage({ playerHref, ratingBand }) {
             );
           })}</tbody>)}
         </table>
-        <div className="fa-notes">
           {failed ? <p role="status">일부 폼 기록을 불러오지 못했습니다.</p> : (!ratings || !peaks) && <p role="status">2026 시즌 폼을 불러오는 중입니다.</p>}
+        <details className="fa-notes"><summary>ⓘ 연평균·증감·가성비 계산 기준</summary>
           <p>가성비 = (2026 시즌 종료 폼 − 50) ÷ 연봉(억 원). 최고 폼은 출전일 종료 폼 중 최고값입니다.</p>
-          <p>계약 후 연봉은 발표 총액(계약금·옵션 포함) ÷ 계약연수입니다. 선택 연도도 포함합니다. 표시는 유효숫자 두 자리 아래를 버리고, 가성비는 버리기 전 금액으로 계산합니다. 나이는 2026년 말 기준입니다.</p>
+          <p>증감은 연평균에서 기존 연봉을 뺀 값입니다. 연평균은 발표 총액(계약금·옵션 포함) ÷ 계약연수입니다. 선택 연도도 포함합니다. 표시는 유효숫자 두 자리 아래를 버리고, 가성비는 버리기 전 금액으로 계산합니다. 나이는 2026년 말 기준입니다.</p>
           <p><a href={APPROVAL_URL}>KBO 승인 명단</a> · <a href={SALARY_URL}>2026년 연봉 자료</a></p>
-        </div>
+        </details>
       </section>
       <section className="sheet-card fa-rules" aria-labelledby="fa-rules-title">
         <h3 id="fa-rules-title">FA 등급과 타 구단 영입 보상</h3>

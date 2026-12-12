@@ -1,0 +1,104 @@
+body { font-variant-numeric: tabular-nums; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .55; }
+.player-search { position: relative; margin-left: auto; width: min(21vw, 260px); }
+.player-search input { width: 100%; border: 1px solid #c9b9a5; border-radius: 5px; padding: 7px 10px; min-height: 36px; font-size: 14px; }
+.search-list { position: absolute; top: 100%; right: 0; z-index: 20; max-height: 45dvh; overflow-y: auto; min-width: min(280px, 90vw); background: white; border: 1px solid var(--line); box-shadow: 0 5px 14px #0002; }
+.search-list a, .search-list p { display: flex; justify-content: space-between; gap: 8px; padding: 11px; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--text); font-size: 13px; }
+.search-list span { color: var(--muted); }
+.search-list a:is(:hover,:focus) { background: #edf5fa; }
+.season-picker { margin-left: 0; }
+.top-nav a { font-size: 13px; }
+.top-nav a:last-child { font-size: 18px; }
+.loading-grid { display: block; margin: 12px auto; width: 96%; height: 140px; background: repeating-linear-gradient(white 0 5px, transparent 5px 26px), repeating-linear-gradient(90deg, #eee 0 18%, white 18% 20%); }
+.view-tabs, .day-picker { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+.view-tabs { padding: 6px 0; }
+.sheet-card > .view-tabs { padding-inline: 10px; }
+.view-tabs button, .day-picker button, .fa-heading button, .compare-clear {
+  background: white; color: #354b5c; border: 1px solid #ccd4da; border-radius: 4px; font-size: 12px; padding: 5px 9px; min-height: 32px;
+}
+.day-picker button { font-size: 20px; padding: 0 11px; }
+.view-tabs button:is(:hover,[aria-pressed=true]), .compare-clear[aria-pressed=true] { color: white; background: #235479; border-color: #235479; }
+.diff-toolbar { flex-wrap: wrap; gap: 6px; }
+.matrix-scroller { max-height: 80dvh; }
+.team-row th, .fa-table thead th, .other-table thead th { position: sticky; top: 0; z-index: 2; }
+.team-row th.focus-team { background: #97500f; }
+tbody tr:hover > td { box-shadow: inset 0 0 0 100px #2058880c; }
+.rating-matrix td:hover { outline: 2px solid #215374; outline-offset: -2px; }
+.leader-heading { font-size: 14px; color: #235479; text-decoration: none; font-weight: 700; }
+.leader-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.leader-grid h3, .leader-grid p { padding: 7px; font-size: 12px; background: #f1f4f6; }
+.leader-grid a { display: flex; align-items: center; gap: 4px; padding: 5px; font-size: 12px; text-decoration: none; color: var(--text); border-top: 1px solid var(--line); }
+.leader-grid a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.leader-grid b { margin-left: auto; padding: 4px; }
+.leader-grid img, .fa-table img { width: 22px; height: auto; vertical-align: middle; }
+.gain { color: #ad3328; }
+.loss { color: #225c87; }
+.metrics { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; text-align: center; margin: 0; background: white; border: 1px solid var(--line); border-radius: 5px; }
+.metrics div { padding: 9px 1px; }
+.metrics div + div { border-left: 1px solid var(--line); }
+.metrics dt { font-size: 12px; color: var(--muted); }
+.metrics dd { font-size: 18px; font-weight: bold; margin: 3px 0 0; color: #204967; }
+.compare-layout.single { grid-template-columns: minmax(0, 1fr); }
+.compare-page { gap: 8px; }
+.compare-page :is(.compare-title,.compare-presets,.compare-rotation-teams,.compare-preset-note) { margin: 0; }
+.compare-panel-heading, .compare-selection-count { flex-wrap: wrap; gap: 5px; }
+.legend-focus { display: flex; gap: 4px; align-items: center; background: none; color: #174a70; padding: 4px; font-size: 13px; min-height: 32px; border: 0; border-radius: 4px; }
+.legend-focus[aria-pressed=true] { background: #d9e8f4; font-weight: bold; }
+.compare-panel.wide { position: fixed; inset: 0; z-index: 50; background: white; display: flex; flex-direction: column; overflow: auto; border-radius: 0; }
+.compare-panel.wide .compare-canvas { flex: 1; min-height: 200px; }
+.compare-panel.wide .compare-legend { max-height: 28dvh; overflow-y: auto; }
+body:has(.compare-panel.wide) { overflow: hidden; }
+.fa-heading .metrics { margin: 10px 0; }
+.fa-table button { font: inherit; padding: 4px 0; background: none; border: 0; color: inherit; }
+.fa-table [aria-sort] button { color: #235479; font-weight: bold; }
+.fa-table tbody + tbody .fa-group-heading th { border-top: 3px solid #bbab97; }
+.fa-page .sheet-card:first-of-type { overflow: visible; }
+.fa-mobile-sort { display: none; }
+.fa-notes summary { cursor: pointer; }
+@media (max-width: 930px) {
+  .header-main { flex-wrap: wrap; gap: 5px 10px; }
+  .header-main .top-nav { order: 1; flex: 1 0 100%; }
+  .player-search { width: 35%; }
+  .fa-table th, .fa-table td { padding-inline: 3px; }
+}
+@media (max-width: 700px) {
+  .season-picker { margin-left: auto; }
+  .season-picker span, .diff-tabs button:last-child { display: none; }
+  .player-search { order: 2; width: 100%; }
+  .player-search input { font-size: 16px; }
+  .search-list { width: 100%; }
+  .header-main .top-nav { justify-content: space-between; }
+  .top-nav a { font-size: 12px; padding-inline: 5px; }
+  .rating-chart { height: 355px; }
+  .compare-canvas { height: 320px; }
+  .view-tabs button { padding-inline: 7px; }
+  .compare-panel-heading { padding: 8px; }
+  .compare-selection-count button { padding: 4px; font-size: 11px; }
+  .compare-legend { gap: 2px 6px; }
+  .compare-legend li { gap: 1px; }
+  .compare-legend-name { padding: 5px; }
+  .diff-toolbar { justify-content: center; }
+  .diff-toolbar h2 { display: none; }
+  .fa-table img { width: 15px; }
+}
+@media (max-width: 660px) {
+  .fa-mobile-sort { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; font-size: 11px; margin-top: 6px; }
+  .fa-mobile-sort button { padding: 3px 5px; font-size: 11px; }
+  .fa-mobile-contract td > div { justify-content: flex-start; gap: 5px 12px; }
+}
+.day-picker { flex-wrap: nowrap; min-width: 0; }
+.day-picker .diff-date-control { flex: 1 1 auto; min-width: 0; width: auto; }
+.day-picker select { max-width: 100%; }
+@media (max-width: 700px) {
+  .day-picker { width: 100%; }
+  .day-picker select { flex: 1; min-width: 0; }
+  .leader-heading { display: block; margin: 12px 0 6px; }
+  .compare-page .view-tabs { gap: 3px; }
+  .compare-page .view-tabs button { padding-inline: 6px; }
+}
+@media (min-width: 661px) and (max-width: 880px) {
+  .fa-table { font-size: 11px; }
+  .fa-table .team-emblem { width: 14px; }
+}
+.other-table-scroll { max-height: 80dvh; }

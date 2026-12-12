@@ -195,12 +195,26 @@ export default function PlayerComparison({ teamKey, playerHref }) {
   const presets = useMemo(() => roster ? buildComparisonPresets(roster.players, season, {
     preview: roster.preview, comparisonGroups: roster.comparisonGroups, comparisonTeam
   }) : [], [roster, season, comparisonTeam]);
-  const presetRows = [
-    { label: "프리셋", items: presets.filter((item) => !item.category && !usesComparisonTeam(item.id)) },
-    { label: "구단별", items: presets.filter((item) => usesComparisonTeam(item.id)), teamRow: true },
-    { label: "트레이드", items: presets.filter((item) => item.category === "trade") }
-  ];
-  const preset = presets.find((item) => item.id === choice.presetId);
+  const preset = presets.find(item => item.id === choice.presetId);
+  const groups = ["전체", "구단별", "신인", "트레이드", "직접 선택"];
+  function category(item) {
+    if (usesComparisonTeam(item.id)) return "구단별";
+    if (item.category === "trade") return "트레이드";
+    return item.id.startsWith("draft-") ? "신인" : "전체";
+  }
+  const [tab, setTab] = useState(null);
+  const active = tab ?? (preset ? category(preset) : "전체");
+  const [picker, setPicker] = useState(() => !choice.presetId);
+  const [pinned, setPinned] = useState(null);
+  const [wide, setWide] = useState(false);
+  const focus = hoveredPlayerId ?? pinned;
+  useEffect(() => {
+    if (!wide) return;
+    const escape = e => { if (e.key === "Escape") setWide(false); };
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [wide]);
+  const items = presets.filter(item => category(item) === active);
   const selection = useMemo(() => choice.presetId ? comparisonSlots(preset?.playerIds ?? [], Infinity) : choice.players, [choice, preset]);
   const selected = useMemo(() => {
     if (!roster) return [];
@@ -238,6 +252,12 @@ export default function PlayerComparison({ teamKey, playerHref }) {
 
   function choose(next) {
     setHoveredPlayerId(null);
+    setPinned(null);
+    if (next.presetId) setPicker(false);
+    if (!next.presetId && !next.players.length) {
+      setWide(false);
+      setPicker(true);
+    }
     setChoice(next);
     window.history.replaceState(window.history.state, "", comparisonChoiceUrl(window.location.href, next));
   }
@@ -269,32 +289,32 @@ export default function PlayerComparison({ teamKey, playerHref }) {
       : !roster ? <p className="sheet-card compare-note" role="status">선수 명단을 불러오는 중입니다.</p>
       : !roster.players.length ? <p className="sheet-card compare-note">이 시즌에 비교할 수 있는 선수가 없습니다.</p>
       : <>
-        {presetRows.map(({ label, items, teamRow }) => (
-          <React.Fragment key={label}>
-            <div className="compare-presets" role="group" aria-label={`비교 ${label}`}>
-              <strong>{label}</strong>
-              {items.map((item) => (
-                <button key={item.id} type="button" aria-pressed={item.id === choice.presetId}
-                  onClick={() => choose({ presetId: item.id, players: [], team: teamRow ? comparisonTeam : undefined })}>
-                  {item.label}
-                </button>
-              ))}
-            </div>
-            {teamRow && usesComparisonTeam(preset?.id) && <div className="compare-rotation-teams" role="group" aria-label="비교할 구단">
-              <strong>구단</strong>
-              {KBO_TEAMS.map((team) => <button key={team} type="button" aria-pressed={team === comparisonTeam}
-                onClick={() => choose({ presetId: preset.id, players: [], team })}>{team}</button>)}
-            </div>}
-          </React.Fragment>
-        ))}
+        <nav className="view-tabs" aria-label="비교 방식">
+          {groups.filter(label => label === "직접 선택" || presets.some(item => category(item) === label)).map(label =>
+            <button key={label} aria-pressed={active === label} onClick={() => {
+              setTab(label);
+              setPicker(label === "직접 선택");
+            }}>{label}</button>)}
+        </nav>
+        {items.length > 0 && <div className="compare-presets" role="group" aria-label={active}>
+          {items.map(item => <button key={item.id} aria-pressed={item.id === choice.presetId}
+            onClick={() => choose({ presetId: item.id, players: [], team: active === "구단별" ? comparisonTeam : undefined })}>
+            {item.label}</button>)}
+        </div>}
+        {active === "구단별" && usesComparisonTeam(preset?.id) && <div className="compare-rotation-teams" role="group" aria-label="비교할 구단">
+          {KBO_TEAMS.map(team => <button key={team} aria-pressed={team === comparisonTeam}
+            onClick={() => choose({ presetId: preset.id, players: [], team })}>{team}</button>)}
+        </div>}
         {preset && <p className="compare-preset-note" role="status">{preset.description}
           {preset.missingTeams?.length > 0 && ` · 선정 선수 없는 구단 ${preset.missingTeams.join(", ")}`}
           {preset.sourceUrl && <> · <a href={preset.sourceUrl} target="_blank" rel="noreferrer">지명 명단 출처</a></>}</p>}
         {choice.presetId && !preset && <p className="compare-preset-note" role="status">이 시즌에서 선택할 수 없는 프리셋입니다.</p>}
-        <div className="compare-layout">
-        <PlayerPicker players={roster.players} selected={selected} onToggle={toggle} />
-        <section className="sheet-card compare-panel" aria-labelledby="compare-graph-title">
+        <div className={picker ? "compare-layout" : "compare-layout single"}>
+        {picker && <PlayerPicker players={roster.players} selected={selected} onToggle={toggle} />}
+        <section className={"sheet-card compare-panel" + (wide ? " wide" : "")} aria-labelledby="compare-graph-title">
           <div className="compare-panel-heading"><h3 id="compare-graph-title">폼 추이</h3><div className="compare-selection-count">
+            {!wide && <button className="compare-clear" aria-expanded={picker} onClick={() => setPicker(!picker)}>{picker ? "선택 접기" : "선수 추가"}</button>}
+            {selected.length > 0 && <button className="compare-clear" aria-pressed={wide} onClick={() => setWide(!wide)}>{wide ? "전체화면 닫기" : "전체화면"}</button>}
             <span>선택 {selection.length}{selection.length <= COMPARISON_LIMIT ? ` / ${COMPARISON_LIMIT}` : ""}명</span>
             {selected.length > 0 && <button type="button" className="compare-clear" onClick={() => choose({ presetId: null, players: [] })}>전체 해제</button>}
           </div></div>
@@ -307,11 +327,14 @@ export default function PlayerComparison({ teamKey, playerHref }) {
                 const history = player ? histories[id] : undefined;
                 const href = playerHref(player);
                 return <li key={id} style={{ "--series-color": seriesColor(slot), "--series-line": lineType(slot) }} aria-busy={Boolean(player && history === undefined)}
-                  onMouseEnter={() => setHoveredPlayerId(id)} onMouseLeave={() => setHoveredPlayerId(null)}>
+                  onPointerEnter={e => { if (e.pointerType === "mouse") setHoveredPlayerId(id); }}
+                  onPointerLeave={() => setHoveredPlayerId(null)}>
+                  <button className="legend-focus" aria-label={chartName + " 강조"} aria-pressed={pinned === id}
+                    onClick={() => setPinned(pinned === id ? null : id)}>
                   <span className="compare-legend-line" aria-hidden="true" />
-                  {href
-                    ? <a className="compare-legend-name" href={href}>{chartName}</a>
-                    : <span className="compare-legend-name">{chartName}</span>}
+                    {chartName}
+                  </button>
+                  {href && <a className="compare-legend-name" aria-label={chartName + " 상세"} href={href}>↗</a>}
                   {(usesComparisonTeam(preset?.id) || preset?.id === "asia-quota") && preset.entryNotes?.has(id) && <small>{preset.entryNotes.get(id)}</small>}
                   {player?.contractType === "아시아쿼터" && <small title="아시아쿼터">AQ</small>}
                   {player?.released && <small>소속 말소</small>}
@@ -323,7 +346,7 @@ export default function PlayerComparison({ teamKey, playerHref }) {
               })}
             </ul>
             {timeline.dates.length > 0 ? <FormChart timeline={timeline} tradeDate={tradeDate}
-              highlightedPlayerId={timeline.series.some((player) => player.playerId === hoveredPlayerId) ? hoveredPlayerId : null} />
+              highlightedPlayerId={timeline.series.some((player) => player.playerId === focus) ? focus : null} />
               : waiting ? <p className="compare-placeholder" role="status">폼 기록을 불러오는 중입니다.</p>
               : hasEmpty ? <p className="compare-placeholder">{roster.preview ? "시즌 경기 전입니다. 지난 시즌에서 이어받은 시작 폼을 표시합니다." : "선택한 선수에게 이 시즌의 경기별 폼 기록이 없습니다."}</p> : null}
           </>}
