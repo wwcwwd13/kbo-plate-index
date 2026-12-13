@@ -20,7 +20,8 @@ button:disabled { cursor: default; opacity: .55; }
 .day-picker button { font-size: 20px; padding: 0 11px; }
 .view-tabs button:is(:hover,[aria-pressed=true]), .compare-clear[aria-pressed=true] { color: white; background: #235479; border-color: #235479; }
 .diff-toolbar { flex-wrap: wrap; gap: 6px; }
-.matrix-scroller { max-height: 80dvh; }
+.diff-full-table .matrix-scroller { max-height: 80dvh; }
+.rating-matrix:not(.diff-matrix) .team-row th { position: relative; top: var(--header-offset, 0); }
 .team-row th, .fa-table thead th, .other-table thead th { position: sticky; top: 0; z-index: 2; }
 .team-row th.focus-team { background: #97500f; }
 tbody tr:hover > td { box-shadow: inset 0 0 0 100px #2058880c; }

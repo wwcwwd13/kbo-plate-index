@@ -729,6 +729,31 @@ function archiveRosterSections(sections) {
 }
 
 function CombinedTeamRatingTable({ sections, teamOrder, archived = false }) {
+  const tableRef = useRef(null);
+  // Horizontal overflow makes native sticky headers follow the scroller instead of the page.
+  useEffect(() => {
+    const table = tableRef.current;
+    if (!table) return;
+    const rows = [...table.querySelectorAll(".team-row")];
+    const update = () => {
+      const bounds = rows.map(row => row.getBoundingClientRect());
+      const bottom = table.getBoundingClientRect().bottom;
+      rows.forEach((row, i) => {
+        const { top, height } = bounds[i];
+        const end = bounds[i + 1]?.top ?? bottom;
+        const offset = Math.max(0, Math.min(-top, end - top - height));
+        row.style.setProperty("--header-offset", offset + "px");
+      });
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(table);
+    window.addEventListener("scroll", update, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", update);
+    };
+  }, [sections, archived]);
+
   if (archived) sections = archiveRosterSections(sections ?? []);
   const orderedSections = [...(sections ?? [])].sort((a, b) => ratingSectionOrder(a) - ratingSectionOrder(b));
   const teamMap = new Map();
@@ -750,13 +775,8 @@ function CombinedTeamRatingTable({ sections, teamOrder, archived = false }) {
   if (!teams.length) return null;
 
   return (
-    <>
-    <nav className="view-tabs" aria-label="선수단 바로가기">
-      {orderedSections.map(({ league }, i) => <button key={league} onClick={() =>
-        document.getElementById("roster-" + i)?.scrollIntoView({ block: "start" })}>{sectionDisplayName(league)}</button>)}
-    </nav>
     <MatrixScroller className="team-rating-matrix-scroller">
-      <table className="rating-matrix" aria-label="구단별 폼">
+      <table ref={tableRef} className="rating-matrix" aria-label="구단별 폼">
         <colgroup>
           {teams.map((team) => (
             <Fragment key={`${team.key}-columns`}>
@@ -768,7 +788,7 @@ function CombinedTeamRatingTable({ sections, teamOrder, archived = false }) {
           ))}
         </colgroup>
         <tbody>
-          {orderedSections.map((section, sectionIndex) => {
+          {orderedSections.map((section) => {
             const sectionTeams = sortedRatingTeams(section.teams);
             const sectionTeamMap = new Map(sectionTeams.map((team) => [ratingTeamKey(team.team), team]));
             const rowTeams = teams.map((team) => sectionTeamMap.get(team.key) ?? {
@@ -786,7 +806,7 @@ function CombinedTeamRatingTable({ sections, teamOrder, archived = false }) {
 
             return (
               <Fragment key={`rating-section-${section.league}`}>
-                <tr id={"roster-" + sectionIndex} className={`rating-section-row ${paletteClass}`}>
+                <tr className={`rating-section-row ${paletteClass}`}>
                   <th colSpan={columnCount} scope="rowgroup">
                     <span className="rating-section-label">{sectionLabel}</span>
                   </th>
@@ -846,7 +866,7 @@ function CombinedTeamRatingTable({ sections, teamOrder, archived = false }) {
           })}
         </tbody>
       </table>
-    </MatrixScroller></>
+    </MatrixScroller>
   );
 }
 
@@ -1353,6 +1373,14 @@ function HomePage() {
       <PageHeader />
       <main className="page-content">
         <section className="sheet-card" aria-label="구단별 폼">
+          <div className="rating-sections">
+            {standingsError ? <LoadError>2026년 최종 순위를 불러오지 못했습니다.</LoadError>
+              : is2027 && !standings ? <LoadingState>2026년 최종 순위를 불러오는 중입니다.</LoadingState>
+              : showEmptySeasonTable ? <CombinedTeamRatingTable sections={visibleSections} teamOrder={teamOrder} />
+              : isUnavailable ? <EmptyDataState>백엔드 API가 연결되면 이 영역에 구단별 표가 표시됩니다.</EmptyDataState>
+              : data ? <CombinedTeamRatingTable sections={sections} teamOrder={teamOrder} archived={!is2027} />
+              : <LoadingState>전체 선수 데이터를 불러오는 중입니다.</LoadingState>}
+          </div>
           {visibleSections.length > 0 && !standingsError && (!is2027 || standings) ? (
             <div className="legend team-rating-legend" aria-label="폼 색상 기준">
               <span className="legend-item"><i className="legend-swatch band-high" />80 이상</span>
@@ -1366,14 +1394,6 @@ function HomePage() {
               <span className="legend-item"><span className="legend-name-sample">회색</span><span>출전수 적음</span></span>
             </div>
           ) : null}
-          <div className="rating-sections">
-            {standingsError ? <LoadError>2026년 최종 순위를 불러오지 못했습니다.</LoadError>
-              : is2027 && !standings ? <LoadingState>2026년 최종 순위를 불러오는 중입니다.</LoadingState>
-              : showEmptySeasonTable ? <CombinedTeamRatingTable sections={visibleSections} teamOrder={teamOrder} />
-              : isUnavailable ? <EmptyDataState>백엔드 API가 연결되면 이 영역에 구단별 표가 표시됩니다.</EmptyDataState>
-              : data ? <CombinedTeamRatingTable sections={sections} teamOrder={teamOrder} archived={!is2027} />
-              : <LoadingState>전체 선수 데이터를 불러오는 중입니다.</LoadingState>}
-          </div>
         </section>
       </main>
       <SiteFooter status={data?.meta?.modelVersion === OPENING_PREVIEW_MODEL ? "2026 시즌 종료 상태를 이어받은 임시 데이터"
