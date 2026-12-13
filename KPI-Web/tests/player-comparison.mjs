@@ -88,7 +88,14 @@ const releasedTimeline = comparisonTimeline([
   { ...early, chartName: "A", released: true, releaseDate: "2026-09-02", contractType: "아시아쿼터" }, late
 ]);
 assert.deepEqual(releasedTimeline.series[0].values.map(({ value }) => value), [52, 52, null, null]);
-assert.equal(comparisonTooltipRows(releasedTimeline, "2026-09-02")[0].label, "A · AQ");
+assert.equal(comparisonTooltipRows(releasedTimeline, "2026-09-02")[0].label, "A");
+const clubs = comparisonTimeline([
+  { ...early, chartName: "A", team: "LG", context: "1라운드" },
+  { ...late, chartName: "B", team: "KIA" }
+]);
+assert.deepEqual(comparisonTooltipRows(clubs, "2026-09-04").map(row => row.label), ["B · KIA", "A · LG"]);
+clubs.series[1].team = "LG";
+assert.deepEqual(comparisonTooltipRows(clubs, "2026-09-04").map(row => row.label), ["B", "A"]);
 assert.deepEqual(comparisonTooltipRows(releasedTimeline, "2026-09-03"), []);
 assert.deepEqual(comparisonTimeline([{ ...early, released: true, releaseDate: "2026-09-05" }]).dates.at(-1), "2026-09-05");
 const ten = comparisonTimeline(Array.from({ length: 10 }, (_, index) => ({

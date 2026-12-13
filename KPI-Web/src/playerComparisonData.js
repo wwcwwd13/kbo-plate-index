@@ -105,10 +105,14 @@ export function comparisonTimeline(players, markerDate) {
 export function comparisonTooltipRows({ dates, series }, date) {
   const index = dates.indexOf(date);
   if (index < 0) return [];
+  const showTeam = new Set(series.map(player => player.team).filter(Boolean)).size > 1;
   return series.flatMap((player) => {
     const { value } = player.values[index];
     if (!Number.isFinite(value)) return [];
-    const label = [player.chartName, player.context, player.contractType === "아시아쿼터" && "AQ"].filter(Boolean).join(" · ");
+    const name = showTeam && player.name
+      ? comparisonName(player, series.filter(peer => peer.team === player.team))
+      : player.chartName;
+    const label = showTeam && player.team ? `${name} · ${player.team}` : name;
     return [{ label, slot: player.slot, rating: value }];
   }).sort((a, b) => b.rating - a.rating);
 }

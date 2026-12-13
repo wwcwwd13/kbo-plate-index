@@ -3572,41 +3572,6 @@ function signed(value) {
   return Number.isFinite(value) ? (value > 0 ? "+" : "") + value.toFixed(1) : "—";
 }
 
-function PlayerMetrics({ ratings }) {
-  const latest = ratings.at(-1);
-  if (!latest || latest.modelVersion === OPENING_PREVIEW_MODEL) return null;
-  const season = ratings.filter(r => r.modelVersion !== OPENING_PREVIEW_MODEL);
-  const values = season.map(r => r.rating);
-  const cutoff = Date.parse(latest.date) - 30 * 86400000;
-  const base = ratings.findLast(r => Date.parse(r.date) <= cutoff);
-  return <dl className="metrics">
-    <div><dt>시즌 첫 기록</dt><dd>{formatRating(values[0])}</dd></div>
-    <div><dt>시즌 최고</dt><dd>{formatRating(Math.max(...values))}</dd></div>
-    <div><dt>시즌 최저</dt><dd>{formatRating(Math.min(...values))}</dd></div>
-    <div title="마지막 기록일과 30일 전의 폼 차이"><dt>최근 30일</dt><dd>{signed(latest.rating - base?.rating)}</dd></div>
-  </dl>;
-}
-
-function OpponentSummary({ ratings, player }) {
-  const groups = new Map();
-  for (const game of buildGameEntries(ratings, sortAppearances(player), player)) {
-    if (!game.opponentDisplay || game.opponentDisplay === "—") continue;
-    const label = game.opponentDisplay;
-    const row = groups.get(label) ?? { games: 0, delta: 0, complete: true };
-    row.games++;
-    const delta = game.ratingDelta ?? (game.appearances.length && game.appearances.every(a => appearanceDelta(a) !== null) ? 0 : null);
-    if (Number.isFinite(delta)) row.delta += delta;
-    else row.complete = false;
-    groups.set(label, row);
-  }
-  if (!groups.size) return null;
-  return <PlayerRecordDisclosure title="상대 구단별 기록" note="경기 수 · 폼 변동 합계">
-    <table className="other-table"><thead><tr><th>상대</th><th>경기</th><th>폼 변동</th></tr></thead>
-      <tbody>{[...groups].sort((a,b) => b[1].games - a[1].games).map(([name, row]) =>
-        <tr key={name}><th>{name}</th><td>{row.games}</td><td>{row.complete ? signed(row.delta) : "—"}</td></tr>)}</tbody>
-    </table></PlayerRecordDisclosure>;
-}
-
 function PlayerPage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -3633,11 +3598,9 @@ function PlayerPage() {
         {error ? <LoadError>data/player_detail.json 파일과 데이터 접근 경로를 확인해 주세요.</LoadError> : player ? (
           <>
             <PlayerProfile player={player} ratings={ratings} />
-            <PlayerMetrics ratings={ratings} />
             <PlayerRatingChart ratings={ratings} player={player} />
-            <RatingHistory ratings={ratings} player={player} />
-            <OpponentSummary ratings={ratings} player={player} />
             <RosterHistory player={player} />
+            <RatingHistory ratings={ratings} player={player} />
             <PlateAppearances player={player} />
           </>
         ) : data ? <EmptyDataState title="이 시즌의 선수 기록이 없습니다." /> : <LoadingState>선수 데이터를 불러오는 중입니다.</LoadingState>}

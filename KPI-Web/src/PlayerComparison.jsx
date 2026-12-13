@@ -278,8 +278,8 @@ export default function PlayerComparison({ teamKey, playerHref }) {
   }
   const tradeDate = preset?.tradeDate?.startsWith(`${season}-`) ? preset.tradeDate : undefined;
   const timeline = useMemo(() => comparisonTimeline(selected.filter(({ id }) => histories[id]?.points?.length)
-    .map(({ id, slot, player, chartName }) => ({ ...player, slot, chartName, context: preset?.entryNotes?.get(id),
-      initialRating: histories[id].initialRating, points: histories[id].points })), tradeDate), [selected, histories, preset, tradeDate]);
+    .map(({ id, slot, player, chartName }) => ({ ...player, slot, chartName,
+      initialRating: histories[id].initialRating, points: histories[id].points })), tradeDate), [selected, histories, tradeDate]);
   const waiting = selected.some(({ id, player }) => player && histories[id] === undefined);
   const hasEmpty = selected.some(({ id, player }) => player && histories[id]?.points?.length === 0);
 
