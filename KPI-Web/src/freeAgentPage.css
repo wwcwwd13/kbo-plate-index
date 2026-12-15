@@ -135,7 +135,7 @@
 .stove-foreign tbody .col-team { width: 120px; background: #f8fafb; }
 .stove-foreign .col-team small { margin-top: 4px; }
 .stove-foreign .col-name { padding-left: 16px; }
-.stove-foreign .stove-aq { display: inline-block; color: #155a86; margin-left: 5px; background: #e5f1fa; padding: 1px 4px; font-size: 11px; border-radius: 3px; vertical-align: 1px; }
+.stove-table .stove-aq { display: inline-block; color: #155a86; margin-left: 5px; background: #e5f1fa; padding: 1px 4px; font-size: 11px; border-radius: 3px; vertical-align: 1px; }
 .stove-foreign .col-status { color: #216850; font-size: 12px; }
 .stove-foreign th.col-status, .stove-foreign .stove-out { color: var(--stove-muted); }
 .stove-note { padding: 10px 14px; border-top: 1px solid #e1e6e9; }
@@ -186,7 +186,7 @@
   .stove-table :is(.col-final,.col-peak) { width: auto; padding-inline: 2px; }
   .stove-table :is(.col-newValue,.col-value:last-child,.col-delta:last-child,.col-compare) { padding-right: 5px; }
   .stove-foreign .col-name { padding-left: 4px; }
-  .stove-foreign .stove-aq { margin-left: 2px; padding: 1px 2px; font-size: 10px; }
+  .stove-table .stove-aq { margin-left: 2px; padding: 1px 2px; font-size: 10px; }
   .stove-team { gap: 1px; }
   .stove-table .stove-report { display: block; margin: 0; }
   .stove-subline td { padding: 5px 7px; font-size: 11px; }
@@ -213,4 +213,31 @@
   .stove-arrow { transform: rotate(90deg); }
   .stove-table .col-category small:not(.stove-compact) { display: none; }
   .header-main .top-nav a { padding-inline: 2px; font-size: 11px; }
+}
+
+.stove-slots { table-layout: fixed; }
+.stove-slots :is(td,th) { text-align: center; white-space: normal; }
+.stove-slots tr > * + * { border-left: 1px solid #e1e6e9; }
+.stove-slots tr > :first-child { width: 11%; }
+.stove-slots tr > :last-child { width: 23%; background: #eef0f2; }
+.stove-slots thead tr > :last-child { background: #e2e6ea; }
+.stove-slots tbody th { background: #f8fafb; }
+.stove-slots strong { font-size: 14px; }
+.stove-slots small { margin-top: 3px; font-size: 12px; }
+.stove-new { color: var(--stove-blue); }
+.stove-renew { color: #216850; }
+.stove-departed { display: inline-block; margin: 1px 6px; }
+.stove-departed a { color: #50606d; }
+.stove-foreign .stove-departure > :not(.col-team) { background: #eef0f2; }
+@media (max-width: 760px) {
+  .stove-slots tr > :first-child { width: 13%; }
+  .stove-slots tr > :last-child { width: 20%; }
+  .stove-slots :is(th,td) { padding-inline: 1px; word-break: normal; overflow-wrap: anywhere; }
+  .stove-slots strong { font-size: 12px; }
+  .stove-slots small { font-size: 10px; }
+  .stove-departed { display: block; margin: 2px 0; }
+}
+@media (max-width: 540px) {
+  .stove-slots small > span { display: block; }
+  .stove-slots .stove-aq { font-size: 9px; }
 }

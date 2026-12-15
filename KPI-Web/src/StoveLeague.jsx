@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { score, formatSalary, formatAnnualContract, valueScore } from "./contractMetrics";
-import { contractOrder, filters, formOrder, sortRows } from "./stoveLeagueModel";
+import { contractOrder, filters, foreignSlots, formOrder, sortRows } from "./stoveLeagueModel";
 
 const identity = [["name", "선수"], ["age", "나이"], ["position", "포지션"]];
 const performance = [["final", "종료 폼"], ["peak", "최고 폼"], ["salary", "기존 연봉"], ["value", "기존 가성비"]];
@@ -63,12 +63,18 @@ function Transfer({ row, ui }) {
   </span>;
 }
 
+function PlayerName({ row, ui, showAQ = true }) {
+  return <>
+    {row.playerId ? <a href={ui.playerHref(row)}>{row.name}</a> : row.name}
+    {showAQ && row.aq && <span className="stove-aq" title="아시아쿼터">AQ</span>}
+  </>;
+}
+
 function Player({ row, ui, foreign = false }) {
   const role = row.position + (row.usage?.isStarter ? " [선]" : "") + (row.usage?.isCloser ? " [마]" : "");
   return <>
     <th scope="row" className="col-name">
-      {row.playerId ? <a href={ui.playerHref(row)}>{row.name}</a> : row.name}
-      {row.aq && <span className="stove-aq" title="아시아쿼터">AQ</span>}
+      <PlayerName row={row} ui={ui} />
       {row.report && <a className="stove-report" href={row.report}>계약 보도</a>}
       <small className="stove-compact">{role}{!foreign && " " + row.age + "세"}</small>
     </th>
@@ -220,15 +226,52 @@ export function TradeTable({ trades, ui }) {
   </section>;
 }
 
+const slotLabels = ["외국인 1", "외국인 2", "외국인 3", "AQ"];
+
+function ForeignSlots({ groups, ui }) {
+  return <table className="stove-table stove-slots" aria-label="구단별 외국인·AQ 계약 현황">
+    <thead><tr>
+      <th scope="col">구단</th>
+      {slotLabels.map(label => <th key={label} scope="col">{label}</th>)}
+      <th scope="col">결별</th>
+    </tr></thead>
+    <tbody>{groups.map(({ team, count, players }) => {
+      const { slots, departed } = foreignSlots(players);
+      return <tr key={team}>
+        <th scope="row"><Team team={team} ui={ui} /><small>{count} / 4명</small></th>
+        {slots.map((p, i) => p ? <td key={slotLabels[i]}>
+          <strong><PlayerName row={p} ui={ui} showAQ={false} /></strong>
+          <small><span className={p.status === "영입" ? "stove-new" : "stove-renew"}>{p.status}</span>{" "}
+            {p.years > 1 && p.years + "년 "}{p.total}</small>
+        </td> : <td key={slotLabels[i]} aria-label={slotLabels[i] + " 빈자리"} />)}
+        <td>{departed.map(p => <span key={p.name} className="stove-departed">
+          <PlayerName row={p} ui={ui} />
+        </span>)}</td>
+      </tr>;
+    })}</tbody>
+  </table>;
+}
+
 export function ForeignTable({ groups, ui }) {
+  const [detail, setDetail] = useState(false);
   return <section className="stove-section" id="foreign" aria-labelledby="foreign-title">
     <header className="stove-bar"><h3 id="foreign-title">외국인·AQ</h3>
+      <div className="stove-filters" role="group" aria-label="외국인 계약 보기">
+        <button type="button" aria-pressed={!detail} onClick={() => setDetail(false)}>슬롯 현황</button>
+        <button type="button" aria-pressed={detail} onClick={() => setDetail(true)}>계약 상세</button>
+      </div>
       <span>AQ는 아시아쿼터 · 단위 만 달러</span>
     </header>
+    {detail ? <ForeignDetails groups={groups} ui={ui} /> : <ForeignSlots groups={groups} ui={ui} />}
+  </section>;
+}
+
+function ForeignDetails({ groups, ui }) {
+  return <>
     <table className="stove-table stove-foreign" aria-labelledby="foreign-title">
       <TableHead columns={foreignColumns} />
       {groups.map(({ team, count, players }) => <tbody key={team}>
-        {players.map((p, i) => <tr key={p.name}>
+        {players.map((p, i) => <tr key={p.name} className={p.status === "결별" ? "stove-departure" : undefined}>
           {i === 0 && <th className="col-team" scope="rowgroup" rowSpan={players.length}>
             <Team team={team} ui={ui} /><small>{count} / 4명</small>
           </th>}
@@ -244,5 +287,5 @@ export function ForeignTable({ groups, ui }) {
       </tbody>)}
     </table>
     <p className="stove-note">* 시즌 중 합류한 선수는 단기·연장 계약을 포함한 해당 시즌 발표액입니다. 증감은 새 연평균에서 기존 총액을 뺀 값입니다. 결별 선수는 구단별 계약 인원에서 제외합니다.</p>
-  </section>;
+  </>;
 }

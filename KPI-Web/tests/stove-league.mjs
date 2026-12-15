@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fa2027Contracts } from "../src/content/fa2027Contracts.js";
 import { faApplicants, domesticDeals, awards, contractReports } from "../src/content/stove2027.js";
-import { buildMarket, contractOrder, formOrder, historyBatches, ratedPlayerIds, sortRows } from "../src/stoveLeagueModel.js";
+import { buildMarket, contractOrder, foreignSlots, formOrder, historyBatches, ratedPlayerIds, sortRows } from "../src/stoveLeagueModel.js";
 import { valueScore, formatAnnualContract } from "../src/contractMetrics.js";
 
 const salaries = JSON.parse(readFileSync(new URL("../src/content/player-salaries-2026.json", import.meta.url)));
@@ -58,6 +58,12 @@ assert.equal(new Set(foreign.map(t => t.team)).size, 10);
 for (const { players, count } of foreign) {
   const active = players.filter(p => p.status !== "결별");
   assert.equal(count, active.length);
+  const { slots, departed } = foreignSlots(players);
+  assert.equal(slots.length, 4);
+  assert.equal(slots.filter(Boolean).length, count);
+  assert.deepEqual(slots.slice(0, 3).filter(Boolean), active.filter(p => !p.aq));
+  assert.equal(slots[3], active.find(p => p.aq));
+  assert.deepEqual(departed, players.filter(p => p.status === "결별"));
   assert.ok(active.filter(p => !p.aq).length <= 3);
   assert.ok(active.filter(p => p.aq).length <= 1);
   assert.equal(new Set(players.map(p => p.name)).size, players.length);
@@ -80,3 +86,9 @@ assert.equal(formatAnnualContract(250000 / 3), "8.3억");
 assert.equal(valueScore(62, 120000 / 2), "+2.0");
 assert.equal(valueScore(undefined, 60000), "—");
 assert.equal(valueScore(62, undefined), "—");
+
+const outgoingAQ = { aq: true, status: "결별" };
+const regular = { status: "영입" };
+assert.deepEqual(foreignSlots([outgoingAQ, regular]), {
+  slots: [regular, undefined, undefined, undefined], departed: [outgoingAQ]
+});

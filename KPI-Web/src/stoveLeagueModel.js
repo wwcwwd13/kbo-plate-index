@@ -77,3 +77,12 @@ export function historyBatches(ratings) {
   for (let i = 0; i < ids.length; i += 10) batches.push(ids.slice(i, i + 10));
   return batches;
 }
+
+export function foreignSlots(players) {
+  const active = players.filter(p => p.status !== "결별");
+  const regular = active.filter(p => !p.aq);
+  return {
+    slots: [regular[0], regular[1], regular[2], active.find(p => p.aq)],
+    departed: players.filter(p => p.status === "결별")
+  };
+}
