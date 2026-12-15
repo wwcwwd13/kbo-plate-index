@@ -120,7 +120,9 @@ export default function FreeAgentPage(ui) {
     <header className="stove-heading">
       <div>
         <h2>2027 스토브리그</h2>
-        <p>{checkedOn.replaceAll("-", ".")} 기준 · FA 승인 {faApplicants.length}명 중 계약 확인 {faCount}명, 이적 {signed.filter(p => p.isTransfer).length}명</p>
+        <p>{checkedOn.replaceAll("-", ".")} 기준 · FA 승인 {faApplicants.length}명 중 계약 확인 {faCount}명(이적 {signed.filter(p => p.isTransfer).length}명)
+          {reports.length > 0 && ` · 공식 확인 대기 ${reports.length}명`}
+        </p>
       </div>
       <nav className="stove-nav" aria-label="스토브리그 바로가기">
         <a href="#contracts">국내 계약 <b>{signed.length}</b></a>

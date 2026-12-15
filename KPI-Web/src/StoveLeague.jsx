@@ -125,7 +125,7 @@ function AwardRow({ parent, ui }) {
   return <>
     <tr className="stove-award">
       <td className="col-date"><DateLink date={date} source={source} /></td>
-      <td className="col-category">↳ 보상<small className="stove-compact"><DateLink date={date} source={source} /></small></td>
+      <td className="col-category">FA 보상<small className="stove-compact"><DateLink date={date} source={source} /></small></td>
       {player ? <>
         <Player row={player} ui={ui} />
         <td className="col-to"><Transfer row={player} ui={ui} /></td>
