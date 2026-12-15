@@ -1,53 +1,149 @@
-// Separate reports never count as official FA contracts. The FA feed supersedes them by KBO ID.
-export const contractReports = {
-  67703: "https://www.yna.co.kr/view/AKR20261211151200007",
-  79402: "https://www.yna.co.kr/view/AKR20261214057800007"
-};
-
 export const stoveDate = "2026-12-15";
 export const roundup = "https://issue.daum.net/sports/kbostoveleague2";
+const news = id => "https://www.yna.co.kr/view/AKR" + id;
 
-function player(id, name, position, from, to, contract) {
-  return { playerId: `player:kbo:${id}:${position === "투수" ? "pitcher" : "batter"}`, name, position, from, to, contract };
-}
-
-// Amounts in 만원, including options. A missing contract means no salary was disclosed.
-export const transactions = {
-  multi: [
-    { date: "12/07", title: "비FA 다년계약", source: "https://www.yna.co.kr/view/AKR20261207108700007",
-      players: [player(66609, "전상현", "투수", "KIA", "KIA", { years: 4, contractTotal: 560000 })] }
-  ],
-  free: [
-    { date: "12/14", title: "옵트아웃 후 영입", players: [player(63248, "함덕주", "투수", "LG", "키움", { years: 2, contractTotal: 120000 })] },
-    { date: "12/01", title: "방출 후 영입", players: [
-      player(61353, "고종욱", "외야수", "KIA", "키움", { years: 1, contractTotal: 10000 }),
-      player(67246, "김명신", "투수", "두산", "SSG")
-    ] },
-    { date: "11/26", title: "방출 후 영입", players: [player(62864, "김민식", "포수", "SSG", "LG")] },
-    { date: "10/28", title: "방출 후 영입", players: [player(77532, "손아섭", "외야수", "두산", "NC", { years: 1, contractTotal: 5000 })] }
-  ],
-  trade: [
-    { date: "11/20", title: "롯데 ↔ 키움", preset: "trade-2026-11-20", players: [
-      player(68242, "정철원", "투수", "롯데", "키움"),
-      player(64340, "임지열", "외야수", "키움", "롯데")
-    ] }
-  ],
-  compensation: [
-    { date: "12/11", title: "구자욱 이적 보상 · 보상금 10억", players: [player(50812, "박시후", "투수", "SSG", "삼성")] },
-    { title: "홍창기 이적 보상 · KIA → LG", players: [] }
-  ]
+// These reports are not contracts. Official data in fa2027Contracts takes precedence.
+export const contractReports = {
+  67703: news("20261211151200007"),
+  79402: news("20261214057800007")
 };
 
-// Foreign contracts in USD 10,000. The AQ slot is marked separately from the three regular slots.
+function player(kboId, name, position, birthYear, from) {
+  const role = position === "투수" ? "pitcher" : "batter";
+  return { kboId, name, position, birthYear, from, playerId: "player:kbo:" + kboId + ":" + role };
+}
+
+// KBO 2027 approved list. All domestic amounts are in 만원.
+export const faApplicants = [
+  ["구자욱", "삼성", "외야수", "A", 50000, 62404, 1993],
+  ["원태인", "삼성", "투수", "A", 100000, 69446, 2000],
+  ["배정대", "KT", "외야수", "A", 26000, 64166, 1995],
+  ["김민혁", "KT", "외야수", "A", 29000, 64004, 1995],
+  ["홍창기", "LG", "외야수", "A", 52000, 66108, 1993],
+  ["박상원", "한화", "투수", "A", 26300, 67703, 1994],
+  ["오윤석", "KT", "내야수", "B", 13500, 64504, 1992],
+  ["김민수", "KT", "투수", "B", 20000, 65048, 1992],
+  ["한승혁", "KT", "투수", "B", 30000, 61666, 1993],
+  ["김태군", "KIA", "포수", "B", 60000, 78122, 1989],
+  ["박동원", "LG", "포수", "B", 50000, 79365, 1990],
+  ["정수빈", "두산", "외야수", "B", 60000, 79231, 1990],
+  ["박치국", "두산", "투수", "B", 18700, 67266, 1998],
+  ["최지훈", "SSG", "외야수", "B", 37000, 50854, 1997],
+  ["권희동", "NC", "외야수", "B", 25000, 63963, 1990],
+  ["최재훈", "한화", "포수", "B", 40000, 78288, 1989],
+  ["전병우", "삼성", "내야수", "C", 9000, 65586, 1992],
+  ["김상수", "KT", "내야수", "C", 40000, 79402, 1990],
+  ["김호령", "KIA", "외야수", "C", 25000, 65653, 1992],
+  ["양의지", "두산", "포수", "C", 420000, 76232, 1987],
+  ["문승원", "SSG", "투수", "C", 80000, 62869, 1989],
+  ["오태곤", "SSG", "내야수", "C", 50000, 60558, 1991]
+].map(([name, team, position, grade, salary, id, year]) => ({
+  ...player(id, name, position, year, team), grade, salary, kind: "FA"
+}));
+
+export const domesticDeals = [
+  { ...player(77532, "손아섭", "외야수", 1988, "두산"), kind: "자유계약", reason: "방출",
+    contract: { date: "2026-10-28", team: "NC", years: 1, contractTotal: 5000, source: news("20261028059100007") } },
+  { ...player(62864, "김민식", "포수", 1989, "SSG"), kind: "자유계약", reason: "방출",
+    contract: { date: "2026-11-26", team: "LG", source: news("20261126062000007") } },
+  { ...player(61353, "고종욱", "외야수", 1989, "KIA"), kind: "자유계약", reason: "방출",
+    contract: { date: "2026-12-01", team: "키움", years: 1, contractTotal: 10000, source: news("20261201120300007") } },
+  { ...player(67246, "김명신", "투수", 1993, "두산"), kind: "자유계약", reason: "방출 요청",
+    contract: { date: "2026-12-01", team: "SSG", source: news("20261201073900007") } },
+  { ...player(66609, "전상현", "투수", 1996, "KIA"), kind: "비FA 다년계약",
+    contract: { date: "2026-12-07", team: "KIA", years: 4, contractTotal: 560000, source: news("20261207108700007") } },
+  { ...player(63248, "함덕주", "투수", 1995, "LG"), kind: "자유계약", reason: "옵트아웃",
+    contract: { date: "2026-12-14", team: "키움", years: 2, contractTotal: 120000, source: news("20261214073651007") } }
+];
+
+// Keyed by the departing FA. Missing result = pending. A cash-only award has no player.
+export const awards = {
+  62404: { date: "2026-12-11", cash: 100000, player: player(50812, "박시후", "투수", 2001, "SSG"),
+    source: news("20261211167700007") }
+};
+
+export const trades = [
+  { date: "2026-11-20", preset: "trade-2026-11-20",
+    source: "https://www.newsen.com/news_view.php?code=310000&uid=202611201612231031",
+    players: [
+      { ...player(68242, "정철원", "투수", 1999, "롯데"), to: "키움" },
+      { ...player(64340, "임지열", "외야수", 1995, "키움"), to: "롯데" }
+    ] }
+];
+
+// Published totals in 만 USD, not the annual base pay in player-salaries-2026.
+// Previous contracts cover the actual term, including midseason replacements.
+function foreign(kboId, name, status, previous, total, { position = "투수", aq = false, years = 1, partial = false } = {}) {
+  const identity = kboId ? player(kboId, name, position) : { name, position };
+  return { ...identity, status, previous, total, years: total ? years : null, aq, partial };
+}
+
 export const foreignTeams = [
-  { team: "KIA", renewed: [["네일", 180], ["올러", 150], ["카스트로", 130]], aq: ["시라카와", 20] },
-  { team: "KT", renewed: [["힐리어드", 150], ["대니엘", 120]], aq: ["소프", 20], newAq: true, out: ["로건", "스기모토"] },
-  { team: "LG", signed: [["벡", 87.8]], renewed: [["톨허스트", 120], ["오스틴", 200]], aq: ["케네디", 20], out: ["카라스코"] },
-  { team: "NC", aq: ["토다", 21], out: ["테일러", "블레인"] },
-  { team: "SSG", signed: [["리차드슨", 100], ["하인즈", 87.8]], renewed: [["아빌라", 310, 2]], aq: ["이와시타", 15], newAq: true, out: ["해치", "에레디아", "타케다"] },
-  { team: "두산", signed: [["수아레즈", 100]], aq: ["타카다", 22], out: ["잭로그", "세베리노"] },
-  { team: "롯데", renewed: [["비슬리", 110], ["로드리게스", 130], ["레이예스", 180]], aq: ["이이무라", 20] },
-  { team: "삼성", aq: ["오러클린", 20], newAq: true, out: ["페덱", "사토시"] },
-  { team: "키움", renewed: [["알칸타라", 110], ["데이비슨", 110], ["히우라", 80]], aq: ["후쿠타니", 20], newAq: true, out: ["유토"] },
-  { team: "한화", signed: [["왓슨", 100], ["숄튼스", 87.5]], aq: ["왕옌청", 30], out: ["화이트", "짐머맨"] }
+  { team: "KIA", players: [
+    foreign(54640, "네일", "재계약", 200, 180),
+    foreign(55633, "올러", "재계약", 120, 150),
+    foreign(56626, "카스트로", "재계약", 100, 130, { position: "외야수" }),
+    foreign(54843, "시라카와", "재계약", 10, 20, { aq: true, partial: true })
+  ] },
+  { team: "KT", players: [
+    foreign(56034, "힐리어드", "재계약", 100, 150, { position: "내야수" }),
+    foreign(56002, "대니엘", "재계약", 40.6, 120, { partial: true }),
+    foreign(null, "소프", "영입", null, 20, { aq: true }),
+    // 12.5 for the six-week deal plus 42.5 after signing for the remaining season.
+    foreign(55912, "로건", "결별", 55, null, { partial: true }),
+    foreign(56011, "스기모토", "결별", 12, null, { aq: true })
+  ] },
+  { team: "LG", players: [
+    foreign(55130, "톨허스트", "재계약", 120, 120),
+    foreign(53123, "오스틴", "재계약", 170, 200, { position: "내야수" }),
+    foreign(56168, "케네디", "재계약", 2, 20, { aq: true, partial: true }),
+    foreign(null, "벡", "영입", null, 87.8),
+    foreign(56103, "카라스코", "결별", 36, null, { partial: true })
+  ] },
+  { team: "NC", players: [
+    foreign(56911, "토다", "재계약", 13, 21, { aq: true }),
+    foreign(56966, "테일러", "결별", 90, null),
+    foreign(56950, "블레인", "결별", 32.5, null, { position: "내야수", partial: true })
+  ] },
+  { team: "SSG", players: [
+    foreign(56801, "아빌라", "재계약", 40, 310, { years: 2, partial: true }),
+    foreign(null, "리차드슨", "영입", null, 100),
+    foreign(null, "하인즈", "영입", null, 87.8, { position: "외야수" }),
+    foreign(null, "이와시타", "영입", null, 15, { aq: true }),
+    foreign(56855, "해치", "결별", 59, null, { partial: true }),
+    foreign(53827, "에레디아", "결별", 130, null, { position: "외야수" }),
+    foreign(56823, "타케다", "결별", 20, null, { aq: true })
+  ] },
+  { team: "두산", players: [
+    foreign(56212, "타카다", "재계약", 12, 22, { aq: true, partial: true }),
+    foreign(null, "수아레즈", "영입", null, 100),
+    foreign(55239, "잭로그", "결별", 110, null),
+    foreign(56236, "세베리노", "결별", 20, null, { position: "내야수", partial: true })
+  ] },
+  { team: "롯데", players: [
+    foreign(56523, "비슬리", "재계약", 100, 110),
+    foreign(56531, "로드리게스", "재계약", 100, 130),
+    foreign(54529, "레이예스", "재계약", 140, 180, { position: "외야수" }),
+    foreign(56503, "이이무라", "재계약", 7, 20, { aq: true, partial: true })
+  ] },
+  { team: "삼성", players: [
+    // 5 for six weeks plus the two extensions (3 and 10).
+    foreign(56464, "오러클린", "영입", 18, 20, { aq: true, partial: true }),
+    foreign(56459, "페덱", "결별", 47.3333, null, { partial: true }),
+    foreign(56474, "사토시", "결별", 7.3, null, { aq: true, partial: true })
+  ] },
+  { team: "키움", players: [
+    foreign(69045, "알칸타라", "재계약", 90, 110),
+    foreign(54944, "데이비슨", "재계약", 130, 110, { position: "내야수" }),
+    foreign(56305, "히우라", "재계약", 50, 80, { position: "내야수", partial: true }),
+    foreign(null, "후쿠타니", "영입", null, 20, { aq: true }),
+    foreign(56348, "유토", "결별", 13, null, { aq: true })
+  ] },
+  { team: "한화", players: [
+    foreign(56719, "왕옌청", "재계약", 10, 30, { aq: true }),
+    foreign(null, "왓슨", "영입", null, 100),
+    foreign(null, "숄튼스", "영입", null, 87.5),
+    foreign(56724, "화이트", "결별", 100, null),
+    foreign(56799, "짐머맨", "결별", 44, null, { partial: true })
+  ] }
 ];

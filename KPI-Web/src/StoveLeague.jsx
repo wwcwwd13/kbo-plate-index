@@ -1,85 +1,248 @@
+import { useState } from "react";
 import { score, formatSalary, formatAnnualContract, valueScore } from "./contractMetrics";
-import salaries from "./content/player-salaries-2026.json";
-import { transactions, foreignTeams, roundup, stoveDate } from "./content/stove2027";
+import { contractOrder, filters, formOrder, sortRows } from "./stoveLeagueModel";
 
-const tabs = [
-  ["fa", "FA"], ["multi", "비FA 다년계약"], ["free", "자유계약 영입"],
-  ["trade", "트레이드"], ["compensation", "보상선수"], ["foreign", "외국인·AQ"]
-];
+const identity = [["name", "선수"], ["age", "나이"], ["position", "포지션"]];
+const performance = [["final", "종료 폼"], ["peak", "최고 폼"], ["salary", "기존 연봉"], ["value", "기존 가성비"]];
+const terms = [["years", "기간"], ["total", "총액"], ["annual", "연평균"], ["delta", "증감"], ["newValue", "새 가성비"]];
+const contracts = [["date", "발표일"], ["category", "구분"], ...identity, ["to", "구단"], ...performance, ...terms];
+const pending = [...identity, ["from", "구단"], ["grade", "등급"], ...performance];
+const tradeColumns = [["date", "발표일"], ...identity, ["from", "이전 구단"], ["to", "영입 구단"], ...performance, ["compare", "추이"]];
+const foreignColumns = [["team", "구단"], ["name", "선수"], ["position", "포지션"], ["status", "구분"],
+  ...performance.slice(0, 2), ["previous", "기존 총액"], ["years", "기간"], ["total", "새 총액"], ["annual", "연평균"], ["delta", "증감"]];
+const textKeys = new Set(["name", "position", "date", "category", "to", "from", "grade"]);
 
-export function currentSection() {
-  return tabs.find(([id]) => window.location.hash === "#" + id)?.[0] ?? "fa";
+function useSort(initial) {
+  const [order, setOrder] = useState(initial);
+  function change(key) {
+    setOrder(current => ({
+      key, direction: key === current.key ? -current.direction : textKeys.has(key) ? 1 : -1
+    }));
+  }
+  return { order, change, reset: () => setOrder(initial), changed: initial.key !== order.key || initial.direction !== order.direction };
 }
 
-export function StoveHeading({ section }) {
-  return <div className="fa-heading">
-    <h2>2027 스토브리그</h2>
-    <nav className="stove-nav" aria-label="스토브리그 분류">
-      {tabs.map(([id, label]) => <a key={id} href={"#" + id}
-        aria-current={id === section ? "page" : undefined}>{label}</a>)}
-    </nav>
+function TableHead({ columns, sort }) {
+  return <thead><tr>{columns.map(([key, label]) => {
+    const active = sort?.order.key === key;
+    return <th key={key} scope="col" className={"col-" + key}
+      aria-sort={active ? (sort.order.direction === 1 ? "ascending" : "descending") : undefined}>
+      {sort ? <button type="button" onClick={() => sort.change(key)}>{label}
+        {active && <span aria-hidden="true">{sort.order.direction === 1 ? "↑" : "↓"}</span>}
+      </button> : label}
+    </th>;
+  })}</tr></thead>;
+}
+
+function SortControls({ columns, sort, label }) {
+  return <div className="stove-sort">
+    <select aria-label={label + " 정렬"} value={sort.order.key} onChange={e => sort.change(e.target.value)}>
+      {columns.map(([key, title]) => <option key={key} value={key}>{title}</option>)}
+    </select>
+    <button type="button" className="stove-direction" aria-label="정렬 방향 변경" onClick={() => sort.change(sort.order.key)}>
+      {sort.order.direction === 1 ? "↑" : "↓"}
+    </button>
+    {sort.changed && <button type="button" onClick={sort.reset}>기본 정렬</button>}
   </div>;
 }
 
-function ForeignNames({ entries = [], aq }) {
-  const names = aq ? [...entries, aq] : entries;
-  return names.length ? names.map(([name, amount, years]) =>
-    <div key={name}>{aq?.[0] === name && <b>AQ</b>}{name} <span>{years && years + "년 "}{amount}만</span></div>) : "—";
+function DateLink({ date, source }) {
+  return <a className="stove-date" href={source} title="발표 자료 보기">
+    <time dateTime={date}>{date.slice(5).replace("-", "/")}</time>
+  </a>;
 }
 
-function ForeignTable({ TeamEmblem }) {
-  return <table className="fa-table stove-foreign" aria-label="구단별 외국인 선수 계약">
-    <thead><tr><th>구단</th><th>영입</th><th>재계약</th><th>결별</th></tr></thead>
-    <tbody>{foreignTeams.map(({ team, signed = [], renewed = [], aq, newAq, out }) =>
-      <tr key={team}>
-        <th scope="row"><TeamEmblem team={team} /> {team}<small>{signed.length + renewed.length + Number(!!aq)} / 4명</small></th>
-        <td><ForeignNames entries={signed} aq={newAq && aq} /></td>
-        <td><ForeignNames entries={renewed} aq={!newAq && aq} /></td>
-        <td>{out?.map(name => <div key={name}>{name}</div>) ?? "—"}</td>
-      </tr>)}</tbody>
-  </table>;
+function Team({ team, ui: { TeamEmblem } }) {
+  return <span className="stove-team"><TeamEmblem team={team} />{team}</span>;
 }
 
-export function StoveSection({ section, ratings, failed, TeamEmblem, playerHref, pageHref, ratingBand }) {
-  const foreign = section === "foreign";
-  const contracts = section === "multi" || section === "free";
-  return <section className="sheet-card stove-section" aria-label={tabs.find(([id]) => id === section)[1]}>
-    <div className="stove-caption">
-      <strong>{foreign ? "계약 총액 · 미국 달러" : "2026 시즌 종료 기준"}</strong>
-      <span>{stoveDate} 기준</span>
-    </div>
-    {foreign ? <ForeignTable TeamEmblem={TeamEmblem} /> :
-      <table className="fa-table stove-deals">
-        <thead><tr><th>선수</th><th>구단</th><th>종료 폼</th><th>기존 연봉<small>가성비</small></th>
-          {contracts && <><th>연평균<small>기간 · 총액</small></th><th>새 가성비</th></>}
-        </tr></thead>
-        {transactions[section].map(({ date, title, players, preset, source }) =>
-          <tbody key={title + date}>
-            <tr className="fa-group-heading"><th scope="rowgroup" colSpan={contracts ? 6 : 4}>
-              {date ?? "발표 전"}　{source ? <a href={source}>{title}</a> : title}
-              {preset && <a className="stove-compare" href={pageHref("compare", "preset=" + preset)}>추이 비교 →</a>}
-            </th></tr>
-            {players.map(p => {
-              const final = ratings?.get(p.playerId)?.rating;
-              const salary = salaries[p.playerId]?.amount / 10000;
-              const annual = p.contract && p.contract.contractTotal / p.contract.years;
-              return <tr key={p.playerId}>
-                <th scope="row"><a href={playerHref(p)}>{p.name}</a><small>{p.position}</small></th>
-                <td>{p.from !== p.to && <small>{p.from} →</small>}{p.to}</td>
-                <td className={Number.isFinite(final) ? ratingBand(final) : ""}>{score(final)}</td>
-                <td>{salary ? formatSalary(salary) : "—"}<small>{salary ? valueScore(final, salary) : "—"}</small></td>
-                {contracts && <><td className="fa-contract-cell-alt">{annual ? <>{formatAnnualContract(annual)}
-                  <small>{p.contract.years}년 · {formatSalary(p.contract.contractTotal)}</small></> : "비공개"}</td>
-                  <td className="fa-contract-cell-alt">{annual ? valueScore(final, annual) : "—"}</td></>}
-              </tr>;
-            })}
-          </tbody>)}
-      </table>}
-    <div className="fa-notes">
-      {!foreign && !ratings && <p role="status">{failed ? "폼 기록을 불러오지 못했습니다." : "폼을 불러오는 중입니다."}</p>}
-      {foreign ? <p>AQ는 아시아쿼터입니다. 별도 표기가 없으면 1년 계약이며, 계약이 정해지지 않은 선수는 결별에서 제외합니다.</p>
-        : <p>가성비 = (종료 폼 − 50) ÷ 연봉(억 원). {contracts && "새 가성비는 계약금과 옵션을 포함한 최대 총액을 계약연수로 나눈 값으로 계산합니다."}</p>}
-      <p><a href={roundup}>스토브리그 영입 현황과 관련 기사</a></p>
-    </div>
+function Transfer({ row, ui }) {
+  return <span className="stove-route">
+    {row.from !== row.to && <><Team team={row.from} ui={ui} /><span className="stove-arrow">→</span></>}
+    <Team team={row.to} ui={ui} />
+  </span>;
+}
+
+function Player({ row, ui, foreign = false }) {
+  const role = row.position + (row.usage?.isStarter ? " [선]" : "") + (row.usage?.isCloser ? " [마]" : "");
+  return <>
+    <th scope="row" className="col-name">
+      {row.playerId ? <a href={ui.playerHref(row)}>{row.name}</a> : row.name}
+      {row.aq && <span className="stove-aq" title="아시아쿼터">AQ</span>}
+      {row.report && <a className="stove-report" href={row.report}>계약 보도</a>}
+      <small className="stove-compact">{role}{!foreign && " " + row.age + "세"}</small>
+    </th>
+    {!foreign && <td className="col-age">{row.age}세</td>}
+    <td className="col-position">{role}</td>
+  </>;
+}
+
+function FormCells({ row, ui: { ratingBand } }) {
+  return <>{["final", "peak"].map(key =>
+    <td key={key} className={"col-" + key + " " + ratingBand(row[key])}>{score(row[key])}</td>)}</>;
+}
+
+function Performance({ row, ui }) {
+  return <>
+    <FormCells row={row} ui={ui} />
+    <td className="col-salary">{formatSalary(row.salary)}</td>
+    <td className="col-value">{valueScore(row.final, row.salary)}</td>
+  </>;
+}
+
+function Kind({ row }) {
+  if (row.kind === "FA") return <>FA <span className={"fa-grade fa-grade-" + row.grade}>{row.grade}</span></>;
+  if (row.kind === "비FA 다년계약") return <span title={row.kind}>비FA 다년</span>;
+  return <span title={row.reason}>자유계약{row.reason === "옵트아웃" && <small>옵트아웃</small>}</span>;
+}
+
+function difference(value, unit) {
+  if (value == null) return "—";
+  return (value > 0 ? "+" : "") + Number(value.toFixed(2)) + unit;
+}
+
+function Terms({ row, compact = false }) {
+  if (!row.annual) return compact ? "계약 조건 비공개" : <td colSpan={terms.length} className="stove-payment">계약 조건 비공개</td>;
+  const total = formatSalary(row.total);
+  const annual = formatAnnualContract(row.annual);
+  const delta = difference(row.delta == null ? null : row.delta / 10000, "억");
+  const value = valueScore(row.final, row.annual);
+  if (compact) return <>
+    <span>{row.term} {total}</span><span>연평균 <b>{annual}</b></span><span>증감 {delta}</span><span>새 가성비 <b>{value}</b></span>
+  </>;
+  return <>
+    <td className="col-years">{row.term}</td>
+    <td className="col-total">{total}</td>
+    <td className="col-annual">{annual}</td>
+    <td className="col-delta">{delta}</td>
+    <td className="col-newValue">{value}</td>
+  </>;
+}
+
+function AwardRow({ parent, ui }) {
+  const { date, source, player, cash } = parent.award;
+  const note = parent.from + " 수령 · 보상금 " + formatSalary(cash);
+  return <>
+    <tr className="stove-award">
+      <td className="col-date"><DateLink date={date} source={source} /></td>
+      <td className="col-category">↳ 보상<small className="stove-compact"><DateLink date={date} source={source} /></small></td>
+      {player ? <>
+        <Player row={player} ui={ui} />
+        <td className="col-to"><Transfer row={player} ui={ui} /></td>
+        <Performance row={player} ui={ui} />
+        <td className="stove-payment" colSpan={terms.length}>{note}</td>
+      </> : <td className="stove-cash" colSpan={contracts.length - 2}>현금 보상 · {note}</td>}
+    </tr>
+    {player && <tr className="stove-subline"><td colSpan={contracts.length}>{note}</td></tr>}
+  </>;
+}
+
+export function ContractTable({ rows, filter, onFilter, ui }) {
+  const sort = useSort(contractOrder);
+  const visible = sortRows(filter === "전체" ? rows : rows.filter(r => r.kind === filter), sort.order, contractOrder);
+  const firstAward = visible.find(r => r.award);
+  return <section className="stove-section" id="contracts" aria-labelledby="contracts-title">
+    <header className="stove-bar">
+      <h3 id="contracts-title">국내 선수 계약</h3>
+      <div className="stove-filters" role="group" aria-label="계약 구분">
+        {filters.map(kind => <button key={kind} type="button" aria-pressed={filter === kind} onClick={() => onFilter(kind)}>
+          {kind} <b>{kind === "전체" ? rows.length : rows.filter(r => r.kind === kind).length}</b>
+        </button>)}
+      </div>
+      <SortControls columns={contracts} sort={sort} label="국내 계약" />
+    </header>
+    <table className="stove-table stove-contracts" aria-labelledby="contracts-title">
+      <TableHead columns={contracts} sort={sort} />
+      {visible.map(row => <tbody key={row.playerId} id={row === firstAward ? "compensation" : undefined} className={row.award ? "stove-linked" : undefined}>
+        <tr>
+          <td className="col-date"><DateLink date={row.date} source={row.source} /></td>
+          <td className="col-category"><Kind row={row} /><small className="stove-compact"><DateLink date={row.date} source={row.source} /></small></td>
+          <Player row={row} ui={ui} />
+          <td className="col-to"><Transfer row={row} ui={ui} />
+            {row.isTransfer && !row.award && <small className="stove-wait">보상 미정</small>}
+          </td>
+          <Performance row={row} ui={ui} />
+          <Terms row={row} />
+        </tr>
+        <tr className="stove-subline"><td colSpan={contracts.length}><div><Terms row={row} compact /></div></td></tr>
+        {row.award && <AwardRow parent={row} ui={ui} />}
+      </tbody>)}
+      {!visible.length && <tbody><tr><td colSpan={contracts.length}>해당 계약이 없습니다.</td></tr></tbody>}
+    </table>
+  </section>;
+}
+
+export function PendingTable({ rows, reports, ui }) {
+  const sort = useSort(formOrder);
+  function renderPlayer(row) {
+    return <tr key={row.playerId}>
+      <Player row={row} ui={ui} />
+      <td className="col-from"><Team team={row.from} ui={ui} /></td>
+      <td className="col-grade"><span className={"fa-grade fa-grade-" + row.grade}>{row.grade}</span></td>
+      <Performance row={row} ui={ui} />
+    </tr>;
+  }
+  return <section className="stove-section" id="pending" aria-labelledby="pending-title">
+    <header className="stove-bar">
+      <h3 id="pending-title">미계약 FA <small>{rows.length}명</small></h3>
+      <SortControls columns={pending} sort={sort} label="미계약 FA" />
+    </header>
+    <table className="stove-table" aria-labelledby="pending-title">
+      <TableHead columns={pending} sort={sort} />
+      <tbody>{sortRows(rows, sort.order, formOrder).map(renderPlayer)}</tbody>
+      {reports.length > 0 && <tbody className="stove-reports">
+        <tr><th scope="rowgroup" colSpan={pending.length}>계약 보도 · 공식 원문 확인 대기 {reports.length}명</th></tr>
+        {sortRows(reports, sort.order, formOrder).map(renderPlayer)}
+      </tbody>}
+    </table>
+  </section>;
+}
+
+export function TradeTable({ trades, ui }) {
+  return <section className="stove-section" id="trade" aria-labelledby="trade-title">
+    <header className="stove-bar"><h3 id="trade-title">트레이드 <small>{trades.length}건</small></h3></header>
+    <table className="stove-table stove-trades" aria-labelledby="trade-title">
+      <TableHead columns={tradeColumns} />
+      {trades.map(trade => <tbody key={trade.preset}>
+        {trade.players.map((p, i) => <tr key={p.playerId}>
+          {i === 0 && <td className="col-date" rowSpan={trade.players.length}><DateLink date={trade.date} source={trade.source} /></td>}
+          <Player row={p} ui={ui} />
+          <td className="col-from"><Team team={p.from} ui={ui} /></td>
+          <td className="col-to"><Team team={p.to} ui={ui} /></td>
+          <Performance row={p} ui={ui} />
+          {i === 0 && <td className="col-compare" rowSpan={trade.players.length}>
+            <a href={ui.pageHref("compare", "preset=" + trade.preset)}>비교 ↗</a>
+          </td>}
+        </tr>)}
+        {trade.extras && <tr><td className="stove-cash" colSpan={tradeColumns.length}>{trade.extras}</td></tr>}
+      </tbody>)}
+    </table>
+  </section>;
+}
+
+export function ForeignTable({ groups, ui }) {
+  return <section className="stove-section" id="foreign" aria-labelledby="foreign-title">
+    <header className="stove-bar"><h3 id="foreign-title">외국인·AQ</h3>
+      <span>AQ는 아시아쿼터 · 단위 만 달러</span>
+    </header>
+    <table className="stove-table stove-foreign" aria-labelledby="foreign-title">
+      <TableHead columns={foreignColumns} />
+      {groups.map(({ team, count, players }) => <tbody key={team}>
+        {players.map((p, i) => <tr key={p.name}>
+          {i === 0 && <th className="col-team" scope="rowgroup" rowSpan={players.length}>
+            <Team team={team} ui={ui} /><small>{count} / 4명</small>
+          </th>}
+          <Player row={p} ui={ui} foreign />
+          <td className={"col-status" + (p.status === "결별" ? " stove-out" : "")}>{p.status}</td>
+          <FormCells row={p} ui={ui} />
+          <td className="col-previous">{p.previous ?? "—"}{p.partial && <sup title="시즌 중 합류">*</sup>}</td>
+          <td className="col-years">{p.years ? p.years + "년" : "—"}</td>
+          <td className="col-total">{p.total ?? "—"}{p.years > 1 && <small className="stove-compact">{p.years}년 · 연 {p.annual}</small>}</td>
+          <td className="col-annual">{p.annual ?? "—"}</td>
+          <td className="col-delta">{difference(p.delta, "")}</td>
+        </tr>)}
+      </tbody>)}
+    </table>
+    <p className="stove-note">* 시즌 중 합류한 선수는 단기·연장 계약을 포함한 해당 시즌 발표액입니다. 증감은 새 연평균에서 기존 총액을 뺀 값입니다. 결별 선수는 구단별 계약 인원에서 제외합니다.</p>
   </section>;
 }

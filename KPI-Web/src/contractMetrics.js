@@ -3,6 +3,7 @@ export function score(value) {
 }
 
 export function formatSalary(value) {
+  if (!Number.isFinite(value)) return "—";
   value = Math.round(value);
   const eok = Math.floor(value / 10000);
   const man = value % 10000;
@@ -16,9 +17,13 @@ export function formatAnnualContract(value) {
   return `${truncated / 10000}억`;
 }
 
+export function valuePerEok(final, salary) {
+  return Number.isFinite(final) && salary > 0 ? (final - 50) / (salary / 10000) : null;
+}
+
 export function valueScore(final, salary) {
-  if (!Number.isFinite(final)) return "—";
-  const value = (final - 50) / (salary / 10000);
+  const value = valuePerEok(final, salary);
+  if (value == null) return "—";
   const formatted = score(value);
   return value >= 0.05 ? `+${formatted}` : formatted === "-0.0" ? "0.0" : formatted;
 }

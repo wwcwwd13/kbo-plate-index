@@ -14,7 +14,7 @@ button:disabled { cursor: default; opacity: .55; }
 .view-tabs, .day-picker { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
 .view-tabs { padding: 6px 0; }
 .sheet-card > .view-tabs { padding-inline: 10px; }
-.view-tabs button, .day-picker button, .fa-heading button, .compare-clear {
+.view-tabs button, .day-picker button, .compare-clear {
   background: white; color: #354b5c; border: 1px solid #ccd4da; border-radius: 4px; font-size: 12px; padding: 5px 9px; min-height: 32px;
 }
 .day-picker button { font-size: 20px; padding: 0 11px; }
@@ -22,7 +22,7 @@ button:disabled { cursor: default; opacity: .55; }
 .diff-toolbar { flex-wrap: wrap; gap: 6px; }
 .diff-full-table .matrix-scroller { max-height: 80dvh; }
 .rating-matrix:not(.diff-matrix) .team-row th { position: relative; top: var(--header-offset, 0); }
-.team-row th, .fa-table thead th, .other-table thead th { position: sticky; top: 0; z-index: 2; }
+.team-row th, .other-table thead th { position: sticky; top: 0; z-index: 2; }
 .team-row th.focus-team { background: #97500f; }
 tbody tr:hover > td { box-shadow: inset 0 0 0 100px #2058880c; }
 .rating-matrix td:hover { outline: 2px solid #215374; outline-offset: -2px; }
@@ -32,7 +32,7 @@ tbody tr:hover > td { box-shadow: inset 0 0 0 100px #2058880c; }
 .leader-grid a { display: flex; align-items: center; gap: 4px; padding: 5px; font-size: 12px; text-decoration: none; color: var(--text); border-top: 1px solid var(--line); }
 .leader-grid a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .leader-grid b { margin-left: auto; padding: 4px; }
-.leader-grid img, .fa-table img { width: 22px; height: auto; vertical-align: middle; }
+.leader-grid img { width: 22px; height: auto; vertical-align: middle; }
 .gain { color: #ad3328; }
 .loss { color: #225c87; }
 .metrics { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; text-align: center; margin: 0; background: white; border: 1px solid var(--line); border-radius: 5px; }
@@ -50,18 +50,10 @@ tbody tr:hover > td { box-shadow: inset 0 0 0 100px #2058880c; }
 .compare-panel.wide .compare-canvas { flex: 1; min-height: 200px; }
 .compare-panel.wide .compare-legend { max-height: 28dvh; overflow-y: auto; }
 body:has(.compare-panel.wide) { overflow: hidden; }
-.fa-heading .metrics { margin: 10px 0; }
-.fa-table button { font: inherit; padding: 4px 0; background: none; border: 0; color: inherit; }
-.fa-table [aria-sort] button { color: #235479; font-weight: bold; }
-.fa-table tbody + tbody .fa-group-heading th { border-top: 3px solid #bbab97; }
-.fa-page .sheet-card:first-of-type { overflow: visible; }
-.fa-mobile-sort { display: none; }
-.fa-notes summary { cursor: pointer; }
 @media (max-width: 930px) {
   .header-main { flex-wrap: wrap; gap: 5px 10px; }
   .header-main .top-nav { order: 1; flex: 1 0 100%; }
   .player-search { width: 35%; }
-  .fa-table th, .fa-table td { padding-inline: 3px; }
 }
 @media (max-width: 700px) {
   .season-picker { margin-left: auto; }
@@ -81,12 +73,6 @@ body:has(.compare-panel.wide) { overflow: hidden; }
   .compare-legend-name { padding: 5px; }
   .diff-toolbar { justify-content: center; }
   .diff-toolbar h2 { display: none; }
-  .fa-table img { width: 15px; }
-}
-@media (max-width: 660px) {
-  .fa-mobile-sort { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; font-size: 11px; margin-top: 6px; }
-  .fa-mobile-sort button { padding: 3px 5px; font-size: 11px; }
-  .fa-mobile-contract td > div { justify-content: flex-start; gap: 5px 12px; }
 }
 .day-picker { flex-wrap: nowrap; min-width: 0; }
 .day-picker .diff-date-control { flex: 1 1 auto; min-width: 0; width: auto; }
@@ -97,9 +83,5 @@ body:has(.compare-panel.wide) { overflow: hidden; }
   .leader-heading { display: block; margin: 12px 0 6px; }
   .compare-page .view-tabs { gap: 3px; }
   .compare-page .view-tabs button { padding-inline: 6px; }
-}
-@media (min-width: 661px) and (max-width: 880px) {
-  .fa-table { font-size: 11px; }
-  .fa-table .team-emblem { width: 14px; }
 }
 .other-table-scroll { max-height: 80dvh; }
