@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { fetch2026FinalStandings, fetchLeagueMonthlyMovements, fetchOtherStats, fetchPlayerDetail, fetchRatingDiff, fetchRatingDiffDates, fetchTeamArchive2026, fetchTeamRatings, isSeasonAwaitingApi, OPENING_PREVIEW_MODEL } from "./data";
@@ -8,7 +8,6 @@ import modelEffects from "./content/model-effects.json";
 import { buildLineupPools, buildOtherStats, internationalContractType, lineupWeightedRating, moveLineupBatter, rankTeamsByMetric, ratingOrder, SALARY_VALUE_BASE } from "./otherStats";
 import { ratingAxisScale, ratingBandAreas, visibleLineRatings } from "./ratingChartAxis";
 import { initialRatingLines } from "./initialRating";
-import FreeAgentPage from "./FreeAgentPage";
 import PlayerComparison from "./PlayerComparison";
 import aboutContent from "./content/about.json";
 import TeamMonthlyMovements from "./TeamMonthlyMovements";
@@ -16,6 +15,7 @@ import { comparisonRoster } from "./playerComparisonData";
 import "../styles.css";
 import "./layout.css";
 
+const FreeAgentPage = lazy(() => import("./FreeAgentPage"));
 const DEFAULT_PLAYER_ID = "player:demo:noname:batter";
 
 function isPagePath(pageName) {
@@ -458,7 +458,7 @@ function PageHeader() {
           <a className={isDiffPage ? "is-active" : ""} href={pageHref("diff")}>폼 변동</a>
           <a className={isComparePage ? "is-active" : ""} aria-current={isComparePage ? "page" : undefined} href={pageHref("compare")}>선수 비교</a>
           <a className={isOtherPage ? "is-active" : ""} href={pageHref("other")}>순위·통계</a>
-          {selectedSeason() === "2026" && <a className={isFaPage ? "is-active" : ""} aria-current={isFaPage ? "page" : undefined} href={pageHref("fa")}>FA</a>}
+          {selectedSeason() === "2026" && <a className={isFaPage ? "is-active" : ""} aria-current={isFaPage ? "page" : undefined} href={pageHref("fa")}>스토브리그</a>}
           <a className={isAboutPage ? "is-active" : ""} href={pageHref("about")} title="오늘의 폼 소개" aria-label="오늘의 폼 소개">ⓘ</a>
         </nav>
         <PlayerSearch />
@@ -3644,7 +3644,9 @@ function App() {
   if (isPagePath("fa")) return selectedSeason() === "2026" ? (
     <div className="page-shell">
       <PageHeader />
-      <FreeAgentPage TeamEmblem={TeamEmblem} playerHref={playerPageHref} ratingBand={ratingBand} />
+      <Suspense fallback={<p role="status" className="page-content">스토브리그를 불러오는 중입니다.</p>}>
+        <FreeAgentPage pageHref={pageHref} TeamEmblem={TeamEmblem} playerHref={playerPageHref} ratingBand={ratingBand} />
+      </Suspense>
       <SiteFooter />
     </div>
   ) : <HomePage />;

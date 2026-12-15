@@ -55,3 +55,47 @@
 @media (max-width: 380px) {
   .fa-table thead th { max-width: 4em; }
 }
+
+.fa-page { grid-template-columns: minmax(0, 1fr); }
+.stove-nav { display: flex; gap: 4px; margin-top: 12px; }
+.stove-nav a {
+  padding: 8px 13px; text-align: center; text-decoration: none;
+  border: 1px solid #ccd4da; border-radius: 5px; color: #354b5c;
+  background: white; font-size: 13px; font-weight: 600;
+}
+.stove-nav a:is([aria-current], :hover) { background: #235479; border-color: #235479; color: white; }
+.fa-heading.fa-summary { padding-top: 0; }
+.fa-heading.fa-summary .metrics { margin-top: 0; }
+.stove-report, .stove-compare { color: #235479; margin-right: 8px; }
+.stove-compare { float: right; }
+.stove-caption { display: flex; justify-content: space-between; padding: 12px; font-size: 13px; }
+.stove-caption span { font-size: 12px; color: var(--muted); }
+.stove-deals small { margin-top: 3px; }
+.fa-contract-cell-alt { background: #f4f8fa; }
+.stove-foreign tr > :is(th,td):nth-child(n+2) { text-align: left; }
+.stove-foreign td > div { line-height: 1.75; }
+.stove-foreign td span { color: var(--muted); white-space: nowrap; font-size: 11px; }
+.stove-foreign b { font-size: 10px; margin-right: 3px; color: #24644a; }
+.stove-foreign th:first-child { white-space: nowrap; }
+@media (max-width: 700px) {
+  .stove-nav { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .stove-nav a { font-size: 12px; padding: 9px 0; }
+  .stove-foreign td span { display: block; font-size: 10px; line-height: 1.2; }
+  .stove-foreign td > div + div { margin-top: 5px; }
+  .stove-foreign td { vertical-align: top; }
+  .stove-foreign img { display: block; }
+}
+@media (max-width: 400px) {
+  .fa-page { padding-inline: 5px; }
+  .stove-deals, .stove-foreign { font-size: 11px; }
+  .stove-deals th, .stove-deals td { padding-inline: 2px; }
+}
+@media (min-width: 661px) and (max-width: 880px) {
+  .fa-page .fa-table { font-size: 11px; }
+  .fa-page .fa-table :is(td, th) { padding-inline: 3px; }
+}
+@media (max-width: 360px) {
+  .header-main .top-nav a { padding-inline: 2px; font-size: 11px; }
+  .stove-deals tr > :is(th, td) { max-width: none; }
+  .stove-deals thead th { word-break: keep-all; }
+}

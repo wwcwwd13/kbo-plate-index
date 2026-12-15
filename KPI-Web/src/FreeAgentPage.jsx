@@ -1,3 +1,6 @@
+import { score, formatSalary, formatAnnualContract, valueScore } from "./contractMetrics";
+import { contractReports } from "./content/stove2027";
+import { currentSection, StoveHeading, StoveSection } from "./StoveLeague";
 import { Fragment, useEffect, useState } from "react";
 import { fetchPlayerRatingHistories, fetchTeamRatings } from "./data";
 import { contractsCheckedOn, fa2027Contracts } from "./content/fa2027Contracts";
@@ -32,7 +35,7 @@ const players = [
   ["문승원", "SSG", "투수", "C", 80000, 62869, 1989],
   ["오태곤", "SSG", "내야수", "C", 50000, 60558, 1991]
 ].map(([name, team, position, grade, salary, kboId, birthYear]) => ({
-  name, team, position, grade, salary, birthYear, contract: fa2027Contracts[kboId],
+  name, team, position, grade, salary, birthYear, report: contractReports[kboId], contract: fa2027Contracts[kboId],
   playerId: `player:kbo:${kboId}:${position === "투수" ? "pitcher" : "batter"}`
 }));
 
@@ -44,31 +47,6 @@ const rules = [
   ["B", "구단 4~10위 및 리그 31~60위", "연봉 100% + 보호선수 25명 외 1명 또는 연봉 200%"],
   ["C", "구단 11위 이하 및 리그 61위 이하", "연봉 150%, 보상선수 없음"]
 ];
-
-function score(value) {
-  return Number.isFinite(value) ? value.toFixed(1) : "—";
-}
-
-function formatSalary(value) {
-  value = Math.round(value);
-  const eok = Math.floor(value / 10000);
-  const man = value % 10000;
-  return [eok ? `${eok}억` : "", man ? `${man.toLocaleString("ko-KR")}만` : ""].filter(Boolean).join(" ");
-}
-
-function formatAnnualContract(value) {
-  // Truncate in units of 10,000 won before converting to eok for display.
-  const place = 10 ** Math.floor(Math.log10(value) - 1);
-  const truncated = Math.floor(value / place) * place;
-  return `${truncated / 10000}억`;
-}
-
-function valueScore(final, salary) {
-  if (!Number.isFinite(final)) return "—";
-  const value = (final - 50) / (salary / 10000);
-  const formatted = score(value);
-  return value >= 0.05 ? `+${formatted}` : formatted === "-0.0" ? "0.0" : formatted;
-}
 
 function byContractThenForm(a, b) {
   if (a.contract && b.contract) {
@@ -90,7 +68,14 @@ function difference(amount) {
   return (amount > 0 ? "+" : "") + Number((amount / 10000).toFixed(2)) + "억";
 }
 
-export default function FreeAgentPage({ TeamEmblem, playerHref, ratingBand }) {
+export default function FreeAgentPage(props) {
+  const { TeamEmblem, playerHref, ratingBand } = props;
+  const [section, setSection] = useState(currentSection);
+  useEffect(() => {
+    const sync = () => setSection(currentSection());
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
   const [sort, setSort] = useState(null);
   function changeSort(index) {
     setSort(current => ({ index, direction: current?.index === index ? -current.direction : index <= 2 || index === 7 ? 1 : -1 }));
@@ -106,6 +91,13 @@ export default function FreeAgentPage({ TeamEmblem, playerHref, ratingBand }) {
       const entries = sections.flatMap(({ teams }) => teams.flatMap(({ batters, pitchers }) => [...batters, ...pitchers]));
       setRatings(new Map(entries.map((player) => [player.playerId, player])));
     }).catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, []);
+
+  const needPeaks = section === "fa" && !peaks;
+  useEffect(() => {
+    if (!needPeaks) return;
+    let active = true;
     Promise.allSettled(historyBatches.map((batch) => fetchPlayerRatingHistories(batch.map(({ playerId }) => playerId)))).then((results) => {
       if (!active) return;
       if (results.some((result) => result.status === "rejected")) setFailed(true);
@@ -116,7 +108,12 @@ export default function FreeAgentPage({ TeamEmblem, playerHref, ratingBand }) {
       })));
     });
     return () => { active = false; };
-  }, []);
+  }, [needPeaks]);
+
+  if (section !== "fa") return <main className="page-content fa-page">
+    <StoveHeading section={section} />
+    <StoveSection {...props} section={section} ratings={ratings} failed={failed} />
+  </main>;
 
   const rows = players.map(player => {
     const { name, position, grade, salary, contract, playerId } = player;
@@ -136,15 +133,18 @@ export default function FreeAgentPage({ TeamEmblem, playerHref, ratingBand }) {
     return (typeof x === "string" ? x.localeCompare(y, "ko") : x - y) * sort.direction || byContractThenForm(a,b);
   });
   const signedCount = rows.filter(p => p.contract).length;
+  const reports = rows.filter(p => !p.contract && p.report);
   const moves = rows.filter(p => p.contract && p.team !== p.contract.team).length;
 
   return (
     <main className="page-content fa-page">
-      <div className="fa-heading">
-        <h2>2027 FA</h2>
-        <dl className="metrics">{[["FA 승인", players.length], ["계약 완료", signedCount], ["발표 전", players.length - signedCount], ["이적", moves]].map(([label,count]) =>
+      <StoveHeading section={section} />
+      <div className="fa-heading fa-summary">
+        <dl className="metrics">{[["FA 승인", players.length], ["공식 확인", signedCount], ["확인 전", players.length - signedCount], ["이적 확정", moves]].map(([label,count]) =>
           <div key={label}><dt>{label}</dt><dd>{count}명</dd></div>)}</dl>
-        <p>{sort ? <button onClick={() => setSort(null)}>기본 정렬 복원</button> : "계약 발표일순 · 발표 전 선수는 종료 폼순"} <span className="fa-check-date">{contractsCheckedOn} 확인</span></p>
+        {reports.length > 0 && <p>계약 보도 · 공식 원문 확인 전　{reports.map(p =>
+          <a className="stove-report" key={p.playerId} href={p.report}>{p.name}</a>)}</p>}
+        <p>{sort ? <button onClick={() => setSort(null)}>기본 정렬 복원</button> : "계약 발표일순 · 확인 전 선수는 종료 폼순"} <span className="fa-check-date">FA 자료 {contractsCheckedOn}</span></p>
         <div className="fa-mobile-sort">계약 정보 정렬 {columns.slice(7).map((label,i) =>
           <button key={label} onClick={() => changeSort(i+7)}>{label}{sort?.index === i+7 && (sort.direction > 0 ? "↑" : "↓")}</button>)}</div>
       </div>
@@ -156,7 +156,7 @@ export default function FreeAgentPage({ TeamEmblem, playerHref, ratingBand }) {
               <button onClick={() => changeSort(i)}>{label}{sort?.index === i && (sort.direction > 0 ? "↑" : "↓")}</button>
             </th>)}</tr></thead>
           {[rows.slice(0, signedCount), rows.slice(signedCount)].map((group, index) => <tbody key={index}>
-            <tr className="fa-group-heading"><th colSpan={columns.length} scope="rowgroup">{index === 0 ? "계약 발표" : "계약 발표 전"} <span>{group.length}명</span></th></tr>
+            <tr className="fa-group-heading"><th colSpan={columns.length} scope="rowgroup">{index === 0 ? "계약 발표" : "공식 확인 전"} <span>{group.length}명</span></th></tr>
             {group.map((player) => {
             const { record, final, peak, contract, annualSalary, delta } = player;
             return (
@@ -166,6 +166,7 @@ export default function FreeAgentPage({ TeamEmblem, playerHref, ratingBand }) {
                   <a href={playerHref(player)}>{player.name}</a>
                   <small>{contract && player.team !== contract.team ? <>
                     <TeamEmblem team={player.team} />{player.team} → <TeamEmblem team={contract.team} />{contract.team}</> : player.team}</small>
+                  {!contract && player.report && <small>원문 대기</small>}
                 </th>
                 <td>{player.position}
                   {record?.pitcherUsage?.isStarter && <small aria-label="선발투수">[선]</small>}
