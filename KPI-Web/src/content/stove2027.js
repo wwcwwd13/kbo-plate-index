@@ -1,4 +1,4 @@
-export const stoveDate = "2026-12-15";
+export const stoveDate = "2026-12-18";
 export const roundup = "https://issue.daum.net/sports/kbostoveleague2";
 const news = id => "https://www.yna.co.kr/view/AKR" + id;
 
@@ -59,7 +59,9 @@ export const domesticDeals = [
 // Keyed by the departing FA. Missing result = pending. A cash-only award has no player.
 export const awards = {
   62404: { date: "2026-12-11", cash: 100000, player: player(50812, "박시후", "투수", 2001, "SSG"),
-    source: news("20261211167700007") }
+    source: news("20261211167700007") },
+  66108: { date: "2026-12-18", cash: 104000, player: player(50657, "박민", "내야수", 2001, "KIA"),
+    source: "https://lg.co.kr/media/release/30907" }
 };
 
 export const trades = [
@@ -77,6 +79,8 @@ function foreign(kboId, name, status, previous, total, { position = "투수", aq
   const identity = kboId ? player(kboId, name, position) : { name, position };
   return { ...identity, status, previous, total, years: total ? years : null, aq, partial };
 }
+
+const samsungRenewals = { date: "2026-12-17", source: "https://www.samsunglions.com/m/intro/intro02.asp?act=mview&idx=1017390" };
 
 export const foreignTeams = [
   { team: "KIA", players: [
@@ -101,6 +105,8 @@ export const foreignTeams = [
     foreign(56103, "카라스코", "결별", 36, null, { partial: true })
   ] },
   { team: "NC", players: [
+    { ...foreign(null, "알렉산더", "영입", null, 90), date: "2026-12-18", source: "https://www.ncdinos.com/dinos/notice/view.do?seq=542014" },
+    { ...foreign(null, "줄리엔", "영입", null, 100, { position: "내야수" }), date: "2026-12-18", source: "https://www.ncdinos.com/dinos/notice/view.do?seq=542015" },
     foreign(56911, "토다", "재계약", 13, 21, { aq: true }),
     foreign(56966, "테일러", "결별", 90, null),
     foreign(56950, "블레인", "결별", 32.5, null, { position: "내야수", partial: true })
@@ -127,6 +133,8 @@ export const foreignTeams = [
     foreign(56503, "이이무라", "재계약", 7, 20, { aq: true, partial: true })
   ] },
   { team: "삼성", players: [
+    { ...foreign(53375, "후라도", "재계약", 170, 170), ...samsungRenewals },
+    { ...foreign(54400, "디아즈", "재계약", 160, 140, { position: "내야수" }), ...samsungRenewals },
     // 5 for six weeks plus the two extensions (3 and 10).
     foreign(56464, "오러클린", "영입", 18, 20, { aq: true, partial: true }),
     foreign(56459, "페덱", "결별", 47.3333, null, { partial: true }),
