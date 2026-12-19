@@ -1,4 +1,4 @@
-export const stoveDate = "2026-12-18";
+export const stoveDate = "2026-12-19";
 export const roundup = "https://issue.daum.net/sports/kbostoveleague2";
 const news = id => "https://www.yna.co.kr/view/AKR" + id;
 
@@ -135,6 +135,7 @@ export const foreignTeams = [
   { team: "삼성", players: [
     { ...foreign(53375, "후라도", "재계약", 170, 170), ...samsungRenewals },
     { ...foreign(54400, "디아즈", "재계약", 160, 140, { position: "내야수" }), ...samsungRenewals },
+    { ...foreign(null, "마타", "영입", null, 90), date: "2026-12-18", source: "https://www.samsunglions.com/m/intro/intro02.asp?act=mview&idx=1017391" },
     // 5 for six weeks plus the two extensions (3 and 10).
     foreign(56464, "오러클린", "영입", 18, 20, { aq: true, partial: true }),
     foreign(56459, "페덱", "결별", 47.3333, null, { partial: true }),
