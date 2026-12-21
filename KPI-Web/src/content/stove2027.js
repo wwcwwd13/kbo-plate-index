@@ -1,12 +1,9 @@
-export const stoveDate = "2026-12-20";
+export const stoveDate = "2026-12-21";
 export const roundup = "https://issue.daum.net/sports/kbostoveleague2";
 const news = id => "https://www.yna.co.kr/view/AKR" + id;
 
 // These reports are not contracts. Official data in fa2027Contracts takes precedence.
-export const contractReports = {
-  67703: news("20261211151200007"),
-  79402: news("20261214057800007")
-};
+export const contractReports = {};
 
 function player(kboId, name, position, birthYear, from) {
   const role = position === "투수" ? "pitcher" : "batter";
@@ -45,7 +42,7 @@ export const domesticDeals = [
   { ...player(77532, "손아섭", "외야수", 1988, "두산"), kind: "자유계약", reason: "방출",
     contract: { date: "2026-10-28", team: "NC", years: 1, contractTotal: 5000, source: news("20261028059100007") } },
   { ...player(62864, "김민식", "포수", 1989, "SSG"), kind: "자유계약", reason: "방출",
-    contract: { date: "2026-11-26", team: "LG", source: news("20261126062000007") } },
+    contract: { date: "2026-11-26", team: "LG", source: "https://www.lg.co.kr/media/release/30837" } },
   { ...player(61353, "고종욱", "외야수", 1989, "KIA"), kind: "자유계약", reason: "방출",
     contract: { date: "2026-12-01", team: "키움", years: 1, contractTotal: 10000, source: news("20261201120300007") } },
   { ...player(67246, "김명신", "투수", 1993, "두산"), kind: "자유계약", reason: "방출 요청",
@@ -53,7 +50,7 @@ export const domesticDeals = [
   { ...player(66609, "전상현", "투수", 1996, "KIA"), kind: "비FA 다년계약",
     contract: { date: "2026-12-07", team: "KIA", years: 4, contractTotal: 560000, source: news("20261207108700007") } },
   { ...player(63248, "함덕주", "투수", 1995, "LG"), kind: "자유계약", reason: "옵트아웃",
-    contract: { date: "2026-12-14", team: "키움", years: 2, contractTotal: 120000, source: news("20261214073651007") } }
+    contract: { date: "2026-12-14", team: "키움", years: 2, contractTotal: 120000, source: "https://heroesbaseball.co.kr/story/heroesNews/view.do?num=22761" } }
 ];
 
 // Keyed by the departing FA. Missing result = pending. A cash-only award has no player.
@@ -72,6 +69,13 @@ export const trades = [
     players: [
       { ...player(68242, "정철원", "투수", 1999, "롯데"), to: "키움" },
       { ...player(64340, "임지열", "외야수", 1995, "키움"), to: "롯데" }
+    ] },
+  { date: "2026-12-21", preset: "trade-2026-12-21",
+    source: "https://www.koreabaseball.com/Player/Trade.aspx",
+    players: [
+      { ...player(64166, "배정대", "외야수", 1995, "KT"), to: "두산" },
+      { ...player(66112, "김기연", "포수", 1997, "두산"), to: "KT" },
+      { ...player(52208, "천현재", "외야수", 1999, "두산"), to: "KT" }
     ] }
 ];
 

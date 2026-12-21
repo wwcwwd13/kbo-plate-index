@@ -28,6 +28,12 @@ const trades2026 = [
     label: "임지열 ↔ 정철원",
     description: "임지열 키움 → 롯데 / 정철원 롯데 → 키움",
     playerIds: ["player:kbo:64340:batter", "player:kbo:68242:pitcher"]
+  },
+  {
+    tradeDate: "2026-12-21",
+    label: "배정대 ↔ 김기연·천현재",
+    description: "배정대 KT → 두산 / 김기연·천현재 두산 → KT",
+    playerIds: ["player:kbo:64166:batter", "player:kbo:66112:batter", "player:kbo:52208:batter"]
   }
 ];
 

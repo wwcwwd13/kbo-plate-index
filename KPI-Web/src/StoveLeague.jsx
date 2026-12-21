@@ -108,7 +108,10 @@ function difference(value, unit) {
 }
 
 function Terms({ row, compact = false }) {
-  if (!row.annual) return compact ? "계약 조건 비공개" : <td colSpan={terms.length} className="stove-payment">계약 조건 비공개</td>;
+  if (!row.annual) {
+    const label = row.kind === "FA" && row.source?.endsWith("/Player/Trade.aspx") ? "KBO 공시일 기준 · 계약 조건 확인 중" : "계약 조건 비공개";
+    return compact ? label : <td colSpan={terms.length} className="stove-payment">{label}</td>;
+  }
   const total = formatSalary(row.total);
   const annual = formatAnnualContract(row.annual);
   const delta = difference(row.delta == null ? null : row.delta / 10000, "억");
