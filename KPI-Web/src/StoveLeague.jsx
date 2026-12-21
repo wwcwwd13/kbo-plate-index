@@ -52,8 +52,8 @@ function DateLink({ date, source }) {
   </a>;
 }
 
-function Team({ team, ui: { TeamEmblem } }) {
-  return <span className="stove-team"><TeamEmblem team={team} />{team}</span>;
+function Team({ team, ui: { TeamLink } }) {
+  return <TeamLink team={team} showEmblem className="stove-team" />;
 }
 
 function Transfer({ row, ui }) {
@@ -127,7 +127,7 @@ function Terms({ row, compact = false }) {
 
 function AwardRow({ parent, ui }) {
   const { date, source, player, cash } = parent.award;
-  const note = parent.from + " 수령 · 보상금 " + formatSalary(cash);
+  const note = <><ui.TeamLink team={parent.from} /> 수령 · 보상금 {formatSalary(cash)}</>;
   return <>
     <tr className="stove-award">
       <td className="col-date"><DateLink date={date} source={source} /></td>

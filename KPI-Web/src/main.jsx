@@ -248,11 +248,11 @@ function TeamEmblem({ team }) {
     alt="" width="64" height="41" />;
 }
 
-function TeamLink({ team, showEmblem = false }) {
+function TeamLink({ team, showEmblem = false, children = team, className = "" }) {
   const key = ratingTeamKey(team);
   return Object.hasOwn(TEAM_FULL_NAMES, key)
-    ? <a className="team-page-link" href={teamPageHref(key)} aria-label={`${fullTeamName(key)} 팀 페이지`}>
-        {showEmblem && <TeamEmblem team={key} />}{team}
+    ? <a className={`team-page-link ${className}`.trim()} href={teamPageHref(key)} aria-label={`${fullTeamName(key)} 팀 페이지`}>
+        {showEmblem && <TeamEmblem team={key} />}{children}
       </a>
     : team;
 }
@@ -1037,7 +1037,7 @@ function CombinedDiffRatingTable({ sections }) {
                   </tr>
                   <tr className={`team-row ${paletteClass}`}>
                     {visibleTeams.map((team, teamIndex) => sectionTeamMap.has(team.key)
-                      ? <th key={`${section.league}-${team.key}-team`} className={teamIndex === lastActiveTeamIndex ? "active-group-boundary" : ""} colSpan="4" scope="colgroup">{team.label}</th>
+                      ? <th key={`${section.league}-${team.key}-team`} className={teamIndex === lastActiveTeamIndex ? "active-group-boundary" : ""} colSpan="4" scope="colgroup"><TeamLink team={team.label} /></th>
                       : <th key={`${section.league}-${team.key}-team-empty`} className="empty-group-header" colSpan="4" scope="colgroup" aria-hidden="true" />)}
                     {trailingEmptySpan > 0 ? <th className="empty-group-header trailing-empty-group" colSpan={trailingEmptySpan} scope="colgroup" aria-hidden="true" /> : null}
                   </tr>
@@ -1093,7 +1093,7 @@ function DiffMovementRankings({ players, monthly = false, expanded = false }) {
             <thead><tr><th scope="col">순위</th><th scope="col">선수</th><th scope="col">구단</th><th scope="col">리그</th><th scope="col">역할</th><th scope="col">폼</th><th scope="col">변동</th></tr></thead>
             <tbody>{players.length ? (expanded ? players : players.slice(0, 10)).map((player, index) =>
               <tr key={`${player.playerId ?? player.name}-${player.role}-${player.league}-${player.team}`}>
-                <td>{index + 1}</td><td><OtherPlayerLink player={player} /></td><td>{player.team}</td>
+                <td>{index + 1}</td><td><OtherPlayerLink player={player} /></td><td><TeamLink team={player.team} /></td>
                 <td>{sectionDisplayName(player.league)}</td><td>{player.role === "batter" ? "타자" : "투수"}</td>
                 <td className={ratingBand(player.rating)}>{formatRating(player.rating)}</td>
                 <td>{monthly
@@ -1290,11 +1290,14 @@ function MobileLeaders({ data, error }) {
   const movers = comparisonRoster(daily?.sections, ratingTeamKey);
   function list(title, rows, delta = false) {
     return <section className="sheet-card"><h3>{title} TOP 5</h3>
-      {rows.slice(0, 5).map((p, i) => <a key={p.playerId} href={playerPageHref(p)}>
-        <small>{i + 1}</small><TeamEmblem team={p.team} /><span>{p.name}</span>
+      {rows.slice(0, 5).map((p, i) => <div className="leader-row" key={p.playerId}>
+        <small>{i + 1}</small>
+        <TeamLink team={p.team} showEmblem>{null}</TeamLink>
+        <a href={playerPageHref(p)}><span>{p.name}</span>
         {delta ? <b className={p.ratingDelta > 0 ? "gain" : "loss"}>{signed(p.ratingDelta)}</b>
           : <b className={ratingBand(p.rating)}>{formatRating(p.rating)}</b>}
-      </a>)}
+        </a>
+      </div>)}
       {!rows.length && <p>기록 없음</p>}
     </section>;
   }
@@ -1307,7 +1310,7 @@ function MobileLeaders({ data, error }) {
       </div></>}
     {error ? <p>폼 순위를 불러오지 못했습니다.</p> : !data ? <LoadingState>순위 불러오는 중…</LoadingState>
       : roster.length > 0 && <>
-        <a className="leader-heading" href={pageHref("other") + "#ranking-title"}>선수 폼 순위 〉</a>
+        <a className="leader-heading" href={pageHref("other") + "#ranking-title"}>선수 폼 TOP 50 〉</a>
         <div className="leader-grid">{["타자","투수"].map(role =>
           <Fragment key={role}>{list(role, roster.filter(p => p.role === role))}</Fragment>)}</div>
       </>}
@@ -1448,7 +1451,7 @@ function TeamGames({ games, team }) {
           </div>
           <div className="team-game-match">
             {result && <span className={`team-game-result ${result === "승" ? "is-win" : result === "패" ? "is-loss" : ""}`}>{result}</span>}
-            <strong>{opponent}전</strong>
+            <strong><TeamLink team={opponent} />전</strong>
             <span className="team-game-location">{isHome ? "홈" : "원정"}</span>
             {result ? <strong className="team-game-score" aria-label={`${team} ${runs}점, ${opponent} ${allowed}점`}>{runs} : {allowed}</strong> : <span className="team-game-location team-game-score">점수 미수록</span>}
           </div>
@@ -1938,7 +1941,7 @@ function InternationalPlayersTable({ title, players, showRole = false }) {
             <tr key={player.playerId}>
               <td>{index + 1}</td>
               <th scope="row"><InternationalPlayerName player={player} /></th>
-              <td>{ratingTeamKey(player.team)}</td>
+              <td><TeamLink team={ratingTeamKey(player.team)} /></td>
               {showRole ? <td>{player.role === "pitcher" ? "투수" : "타자"}</td> : null}
               <td className={ratingBand(player.rating)}>{formatRating(player.rating)}</td>
               <td className={ratingBand(player.peakRating)}>{formatRating(player.peakRating)}</td>
@@ -1975,7 +1978,7 @@ function SalaryRankingTable({ title, players, expanded, bySalary }) {
             <th scope="row" className={contractType ? `is-${contractType}` : undefined}>
               <span className="salary-player-label">
                 <InternationalPlayerName player={player} />
-                <small>{ratingTeamKey(player.team)}</small>
+                <small><TeamLink team={ratingTeamKey(player.team)} /></small>
               </span>
             </th>
             <td className={ratingBand(player.rating)}>{formatRating(player.rating)}</td>
@@ -2044,7 +2047,7 @@ function LineupComparison({ pools, asOf }) {
 
 const OTHER_SECTIONS = [
   ["팀", [["other-team-title", "팀 통계"], ["lineup-title", "라인업 폼 비교"]]],
-  ["선수", [["ranking-title", "전체 선수 폼 순위"], ["international-players-title", "외국인 선수 폼 순위"]]],
+  ["선수", [["ranking-title", "선수 폼 TOP 50"], ["international-players-title", "외국인 선수 폼 순위"]]],
   ["연봉", [["salary-value-title", "폼 가성비"], ["high-salary-low-form-title", "아쉬운 선수들"]]]
 ];
 
@@ -2052,7 +2055,6 @@ function OtherPage() {
   const [payload, setPayload] = useState(null);
   const [error, setError] = useState(null);
   const [sort, setSort] = useState({ key: "leagueRank", direction: 1 });
-  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -2090,7 +2092,6 @@ function OtherPage() {
     key,
     direction: current.key === key ? -current.direction : key === "leagueRank" ? 1 : -1
   }));
-  const count = expanded ? 50 : 10;
 
   return (
     <div className="page-shell">
@@ -2148,18 +2149,17 @@ function OtherPage() {
           {active === "salary-value-title" && <SalaryRanking key="salary-value-title" id="salary-value-title" title="폼 가성비" ranking={stats.salaryValue} />}
           {active === "high-salary-low-form-title" && <SalaryRanking key="high-salary-low-form-title" id="high-salary-low-form-title" title="아쉬운 선수들" ranking={stats.highSalaryLowForm} bySalary />}
           {active === "ranking-title" && <section className="sheet-card other-card" aria-labelledby="ranking-title">
-            <div className="sheet-card-header"><div><p className="kicker">PLAYER RANKINGS</p><h2 id="ranking-title">전체 선수 폼 순위</h2></div></div>
+            <div className="sheet-card-header"><div><p className="kicker">PLAYER RANKINGS</p><h2 id="ranking-title">선수 폼 TOP 50</h2></div></div>
             <div className="salary-value-grid">{[["batter", "타자", stats.batters], ["pitcher", "투수", stats.pitchers]].map(([role, label, players]) =>
               <div key={role} className="other-table-scroll"><table className="other-table form-rank-table">
                 <caption>{label}</caption>
                 <thead><tr>{["순위", "선수", "소속팀", "폼", "변동량"].map((name) => <th key={name} scope="col">{name}</th>)}</tr></thead>
-                <tbody>{players.slice(0, count).map((player, index) => <tr key={player.playerId ?? index}>
-                  <td>{index + 1}</td><th scope="row"><OtherPlayerLink player={player} /></th><td>{player.team}</td>
+                <tbody>{players.map((player, index) => <tr key={player.playerId ?? index}>
+                  <td>{index + 1}</td><th scope="row"><OtherPlayerLink player={player} /></th><td><TeamLink team={player.team} /></td>
                   <td className={ratingBand(player.rating)}>{formatRating(player.rating)}</td><td><OtherDeltaWithTooltip player={player} role={role} /></td>
                 </tr>)}</tbody>
               </table></div>
             )}</div>
-            <div className="other-more-row"><button type="button" onClick={() => setExpanded((value) => !value)}>{expanded ? "접기 · 상위 10명" : "더보기 · 상위 50명"}</button></div>
           </section>}
           {active === "lineup-title" && <LineupComparison pools={lineupPools} asOf={payload?.ratings?.meta?.asOf} />}
         </>}
@@ -2282,7 +2282,7 @@ function PlayerProfile({ player, ratings }) {
   ].filter(Boolean).join(" · ");
   const items = [
     ["역할·포지션", rolePositionLabel(player)],
-    ["소속 구단", showAffiliation ? `${fullTeamName(profile.team)} · ${affiliation}` : fullTeamName(profile.team)],
+    ["소속 구단", <><TeamLink team={fullTeamName(profile.team)} />{showAffiliation && ` · ${affiliation}`}</>],
     ["생년월일", profile.birthDate],
     ["투타·신체", physicalInfo]
   ];
@@ -3249,7 +3249,7 @@ function GameContextCell({ entry, player }) {
   const context = gameContextText(entry, player);
   return (
     <span className="game-context">
-      <strong>vs. {context.opponent}</strong>
+      <strong>vs. <TeamLink team={context.opponent} /></strong>
       {context.homeAway && <span>{context.homeAway}</span>}
     </span>
   );
@@ -3511,21 +3511,20 @@ function rosterLeagueTransition(fromValue, toValue) {
   return `${from} → ${to}`;
 }
 
-function rosterTransition(fromValue, toValue, formatter) {
-  const from = formatter(fromValue);
-  const to = formatter(toValue);
+function rosterTeamTransition(fromValue, toValue) {
+  const from = rosterTeamLabel(fromValue);
+  const to = rosterTeamLabel(toValue);
   if (!from || !to || rosterComparisonKey(from) === rosterComparisonKey(to)) return null;
-  return `${from} → ${to}`;
+  return <><TeamLink team={from} /> → <TeamLink team={to} /></>;
 }
 
 function rosterEventMovement(event) {
-  const teamMovement = rosterTransition(
+  const teamMovement = rosterTeamTransition(
     event?.fromTeamName ?? event?.fromTeamCode ?? event?.fromTeamId ?? event?.from_team_id,
-    event?.toTeamName ?? event?.toTeamCode ?? event?.toTeamId ?? event?.to_team_id,
-    rosterTeamLabel
+    event?.toTeamName ?? event?.toTeamCode ?? event?.toTeamId ?? event?.to_team_id
   );
   const leagueMovement = rosterLeagueTransition(event?.fromLeague, event?.toLeague);
-  return [teamMovement, leagueMovement].filter(Boolean).join(" · ") || "—";
+  return teamMovement ? <>{teamMovement}{leagueMovement && ` · ${leagueMovement}`}</> : leagueMovement || "—";
 }
 
 function isOfficialRosterEvent(event) {
@@ -3645,7 +3644,7 @@ function App() {
     <div className="page-shell">
       <PageHeader />
       <Suspense fallback={<p role="status" className="page-content">스토브리그를 불러오는 중입니다.</p>}>
-        <FreeAgentPage pageHref={pageHref} TeamEmblem={TeamEmblem} playerHref={playerPageHref} ratingBand={ratingBand} />
+        <FreeAgentPage pageHref={pageHref} TeamLink={TeamLink} playerHref={playerPageHref} ratingBand={ratingBand} />
       </Suspense>
       <SiteFooter />
     </div>
