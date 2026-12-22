@@ -109,7 +109,9 @@ function difference(value, unit) {
 
 function Terms({ row, compact = false }) {
   if (!row.annual) {
-    const label = row.kind === "FA" && row.source?.endsWith("/Player/Trade.aspx") ? "KBO 공시일 기준 · 계약 조건 확인 중" : "계약 조건 비공개";
+    const label = row.kind !== "FA" ? "계약 조건 비공개"
+      : row.source?.endsWith("/Player/Trade.aspx") ? "KBO 공시일 기준 · 계약 조건 확인 중"
+      : "계약 조건 확인 중";
     return compact ? label : <td colSpan={terms.length} className="stove-payment">{label}</td>;
   }
   const total = formatSalary(row.total);
