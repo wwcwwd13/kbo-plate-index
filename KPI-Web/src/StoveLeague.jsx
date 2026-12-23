@@ -170,7 +170,9 @@ export function ContractTable({ rows, filter, onFilter, ui }) {
           <td className="col-category"><Kind row={row} /><small className="stove-compact"><DateLink date={row.date} source={row.source} /></small></td>
           <Player row={row} ui={ui} />
           <td className="col-to"><Transfer row={row} ui={ui} />
-            {row.isTransfer && !row.award && <small className="stove-wait">보상 미정</small>}
+            {row.isTransfer && !row.award && <small className="stove-wait">
+              {row.signAndTrade ? <a href="#trade">사인 앤 트레이드</a> : "보상 미정"}
+            </small>}
           </td>
           <Performance row={row} ui={ui} />
           <Terms row={row} />

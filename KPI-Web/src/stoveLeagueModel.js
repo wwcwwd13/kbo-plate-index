@@ -40,10 +40,14 @@ export function buildMarket(ratings, salaries, contracts = fa2027Contracts, comp
     }
     const { date, team, contractTotal, years } = contract;
     const annual = contractTotal && years ? contractTotal / years : null;
-    const isTransfer = player.kind === "FA" && team !== player.from;
-    const award = isTransfer ? compensation[player.kboId] : null;
+    const signAndTrade = player.kind === "FA" && trades
+      .flatMap(trade => trade.players)
+      .find(p => p.signAndTrade && p.kboId === player.kboId && p.from === team);
+    const to = signAndTrade?.to ?? team;
+    const isTransfer = player.kind === "FA" && to !== player.from;
+    const award = isTransfer && !signAndTrade ? compensation[player.kboId] : null;
     signed.push({
-      ...row, date, to: team, source: contract.source, category: player.kind + (player.grade ?? ""),
+      ...row, date, to, signAndTrade: Boolean(signAndTrade), source: contract.source, category: player.kind + (player.grade ?? ""),
       term: contract.term ?? (years ? years + "년" : null), years, total: contractTotal, annual,
       delta: annual != null && row.salary != null ? annual - row.salary : null,
       newValue: valuePerEok(row.final, annual), isTransfer,

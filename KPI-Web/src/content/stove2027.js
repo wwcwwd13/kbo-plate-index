@@ -73,7 +73,7 @@ export const trades = [
   { date: "2026-12-21", preset: "trade-2026-12-21",
     source: "https://www.koreabaseball.com/Player/Trade.aspx",
     players: [
-      { ...player(64166, "배정대", "외야수", 1995, "KT"), to: "두산" },
+      { ...player(64166, "배정대", "외야수", 1995, "KT"), to: "두산", signAndTrade: true },
       { ...player(66112, "김기연", "포수", 1997, "두산"), to: "KT" },
       { ...player(52208, "천현재", "외야수", 1999, "두산"), to: "KT" }
     ] }
