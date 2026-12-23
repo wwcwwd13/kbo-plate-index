@@ -235,6 +235,10 @@ export function TradeTable({ trades, ui }) {
 
 const slotLabels = ["외국인 1", "외국인 2", "외국인 3", "AQ"];
 
+function slotRole(player) {
+  return player.position === "투수" ? "투수" : "타자";
+}
+
 function ForeignSlots({ groups, ui }) {
   return <table className="stove-table stove-slots" aria-label="구단별 외국인·AQ 계약 현황">
     <thead><tr>
@@ -246,13 +250,13 @@ function ForeignSlots({ groups, ui }) {
       const { slots, departed } = foreignSlots(players);
       return <tr key={team}>
         <th scope="row"><Team team={team} ui={ui} /><small>{count} / 4명</small></th>
-        {slots.map((p, i) => p ? <td key={slotLabels[i]}>
+        {slots.map((p, i) => p ? <td key={slotLabels[i]} data-status={p.status}>
           <strong><PlayerName row={p} ui={ui} showAQ={false} /></strong>
-          <small><span className={p.status === "영입" ? "stove-new" : "stove-renew"}>{p.status}</span>{" "}
+          <small><span className={p.status === "영입" ? "stove-new" : "stove-renew"}>{slotRole(p)} · {p.status}</span>{" "}
             {p.years > 1 && p.years + "년 "}{p.total}</small>
         </td> : <td key={slotLabels[i]} aria-label={slotLabels[i] + " 빈자리"} />)}
         <td>{departed.map(p => <span key={p.name} className="stove-departed">
-          <PlayerName row={p} ui={ui} />
+          <PlayerName row={p} ui={ui} /> <span className="stove-role">{slotRole(p)}</span>
         </span>)}</td>
       </tr>;
     })}</tbody>

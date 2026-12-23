@@ -222,6 +222,9 @@
 .stove-slots tr > :last-child { width: 23%; background: #eef0f2; }
 .stove-slots thead tr > :last-child { background: #e2e6ea; }
 .stove-slots tbody th { background: #f8fafb; }
+.stove-slots td[data-status="재계약"] { background: #e3f5eb; }
+.stove-slots td[data-status="영입"] { background: #e3efff; }
+.stove-slots .stove-role { font-size: 0.85em; color: var(--stove-muted); white-space: nowrap; }
 .stove-slots strong { font-size: 14px; }
 .stove-slots small { margin-top: 3px; font-size: 12px; }
 .stove-new { color: var(--stove-blue); }

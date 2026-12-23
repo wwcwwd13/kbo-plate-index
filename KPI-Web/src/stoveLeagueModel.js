@@ -85,8 +85,11 @@ export function historyBatches(ratings) {
 export function foreignSlots(players) {
   const active = players.filter(p => p.status !== "결별");
   const regular = active.filter(p => !p.aq);
+  const pitcher = regular.find(p => p.position === "투수");
+  const batter = regular.find(p => p.position !== "투수");
+  const remaining = regular.find(p => p !== pitcher && p !== batter);
   return {
-    slots: [regular[0], regular[1], regular[2], active.find(p => p.aq)],
+    slots: [pitcher, remaining, batter, active.find(p => p.aq)],
     departed: players.filter(p => p.status === "결별")
   };
 }
