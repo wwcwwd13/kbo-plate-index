@@ -1,4 +1,4 @@
-export const stoveDate = "2026-12-23";
+export const stoveDate = "2026-12-26";
 export const roundup = "https://issue.daum.net/sports/kbostoveleague2";
 const news = id => "https://www.yna.co.kr/view/AKR" + id;
 
@@ -46,7 +46,9 @@ export const domesticDeals = [
   { ...player(61353, "고종욱", "외야수", 1989, "KIA"), kind: "자유계약", reason: "방출",
     contract: { date: "2026-12-01", team: "키움", years: 1, contractTotal: 10000, source: news("20261201120300007") } },
   { ...player(67246, "김명신", "투수", 1993, "두산"), kind: "자유계약", reason: "방출 요청",
-    contract: { date: "2026-12-01", team: "SSG", source: news("20261201073900007") } },
+    contract: { date: "2026-12-01", team: "SSG", source: "https://www.ssglanders.com/media/news/detail?idx=19961" } },
+  { ...player(51302, "이주형", "내야수", 2002, "키움"), kind: "자유계약", reason: "육성선수",
+    contract: { date: "2026-12-01", team: "SSG", source: "https://www.ssglanders.com/media/news/detail?idx=19961" } },
   { ...player(66609, "전상현", "투수", 1996, "KIA"), kind: "비FA 다년계약",
     contract: { date: "2026-12-07", team: "KIA", years: 4, contractTotal: 560000, source: news("20261207108700007") } },
   { ...player(63248, "함덕주", "투수", 1995, "LG"), kind: "자유계약", reason: "옵트아웃",
