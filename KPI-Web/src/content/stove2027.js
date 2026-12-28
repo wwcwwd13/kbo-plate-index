@@ -1,4 +1,4 @@
-export const stoveDate = "2026-12-26";
+export const stoveDate = "2026-12-28";
 export const roundup = "https://issue.daum.net/sports/kbostoveleague2";
 const news = id => "https://www.yna.co.kr/view/AKR" + id;
 
@@ -64,7 +64,9 @@ export const awards = {
   66108: { date: "2026-12-18", cash: 104000, player: player(50657, "박민", "내야수", 2001, "KIA"),
     source: "https://lg.co.kr/media/release/30907" },
   65653: { date: "2026-12-20", cash: 37500,
-    source: "https://www.koreabaseball.com/MediaNews/Notice/View.aspx?bdSe=7651" }
+    source: "https://www.koreabaseball.com/MediaNews/Notice/View.aspx?bdSe=7651" },
+  79365: { date: "2026-12-27", cash: 50000, player: player(50204, "박지훈", "내야수", 2000, "두산"),
+    source: "https://www.lg.co.kr/media/release/30935" }
 };
 
 export const trades = [
