@@ -1,4 +1,4 @@
-export const stoveDate = "2026-12-28";
+export const stoveDate = "2026-12-29";
 export const roundup = "https://issue.daum.net/sports/kbostoveleague2";
 const news = id => "https://www.yna.co.kr/view/AKR" + id;
 
@@ -118,6 +118,7 @@ export const foreignTeams = [
   ] },
   { team: "NC", players: [
     { ...foreign(null, "알렉산더", "영입", null, 90), date: "2026-12-18", source: "https://www.ncdinos.com/dinos/notice/view.do?seq=542014" },
+    { ...foreign(null, "우드포드", "영입", null, 90), date: "2026-12-28", source: "https://www.ncdinos.com/dinos/notice/view.do?seq=542018" },
     { ...foreign(null, "줄리엔", "영입", null, 100, { position: "내야수" }), date: "2026-12-18", source: "https://www.ncdinos.com/dinos/notice/view.do?seq=542015" },
     foreign(56911, "토다", "재계약", 13, 21, { aq: true }),
     foreign(56966, "테일러", "결별", 90, null),
