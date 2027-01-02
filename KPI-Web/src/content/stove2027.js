@@ -1,4 +1,4 @@
-export const stoveDate = "2026-12-29";
+export const stoveDate = "2027-01-02";
 export const roundup = "https://issue.daum.net/sports/kbostoveleague2";
 const news = id => "https://www.yna.co.kr/view/AKR" + id;
 
@@ -54,7 +54,9 @@ export const domesticDeals = [
   { ...player(63248, "함덕주", "투수", 1995, "LG"), kind: "자유계약", reason: "옵트아웃",
     contract: { date: "2026-12-14", team: "키움", years: 2, contractTotal: 120000, source: "https://heroesbaseball.co.kr/story/heroesNews/view.do?num=22761" } },
   { ...player(51907, "김주원", "내야수", 2002, "NC"), kind: "비FA 다년계약",
-    contract: { date: "2026-12-23", team: "NC", term: "10년", years: 10, contractTotal: 3100000, source: "https://www.ncdinos.com/dinos/notice/view.do?seq=542016" } }
+    contract: { date: "2026-12-23", team: "NC", term: "10년", years: 10, contractTotal: 3100000, source: "https://www.ncdinos.com/dinos/notice/view.do?seq=542016" } },
+  { ...player(79215, "박건우", "외야수", 1990, "NC"), kind: "비FA 다년계약",
+    contract: { date: "2026-12-29", team: "NC", term: "4년", years: 4, startYear: 2028, contractTotal: 600000, source: "https://www.ncdinos.com/dinos/notice/view.do?seq=542019" } }
 ];
 
 // Keyed by the departing FA. Missing result = pending. A cash-only award has no player.
